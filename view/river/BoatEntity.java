@@ -301,28 +301,8 @@ public class BoatEntity {
             wp.rect.setOpacity(0.15 + 0.80 * alpha);
         }
 
-        // Hiển thị nhãn gợi ý tinh tế khi người chơi đang ở gần thuyền/cầu tàu hoặc đang đứng trên thuyền
-        if (playerAboard && !transitioning) {
-            if (!suppressPrompt) {
-                if (underBridgeShadeRatio > 0.35) {
-                    promptLabel.setText("Đang chui dưới gầm cầu  |  [A/D] Chèo qua");
-                } else {
-                    promptLabel.setText("[A/D] Chèo  |  [Space/F] Câu cá  |  [E] Rời thuyền");
-                }
-                promptBubble.setVisible(true);
-                promptBubble.setLayoutX(boatX - 58);
-                promptBubble.setLayoutY(boatY - 26 + bobOffsetY);
-            } else {
-                promptBubble.setVisible(false);
-            }
-        } else if (!playerAboard && !transitioning && canInteractFromShore(playerX, playerY)) {
-            promptLabel.setText("[E] Lên thuyền");
-            promptBubble.setVisible(true);
-            promptBubble.setLayoutX(boatX + 36);
-            promptBubble.setLayoutY(boatY - 18 + Math.sin(timeSeconds * 3.2) * 2.0);
-        } else {
-            promptBubble.setVisible(false);
-        }
+        // Ẩn hẳn promptBubble vì setManaged(false) làm khung không autosize và chữ bị cắt thành "..."
+        promptBubble.setVisible(false);
         isRowing = false;
     }
 

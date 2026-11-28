@@ -23,8 +23,8 @@
  <tile id="20"><properties><property name="object_type" value="flag_blue_2" /></properties><image source="objects/flag_blue_2.png" width="84" height="150" /></tile>
  <tile id="21"><properties><property name="object_type" value="flag_red" /></properties><image source="objects/flag_red.png" width="80" height="160" /></tile>
  <tile id="22"><properties><property name="object_type" value="hay_bale" /></properties><image source="objects/hay_bale.png" width="40" height="111" /></tile>
- <tile id="23"><properties><property name="object_type" value="house_bottom" /></properties><image source="objects/house_bottom.png" width="173" height="168" /></tile>
- <tile id="24"><properties><property name="object_type" value="house_main" /></properties><image source="objects/house_main.png" width="193" height="161" /></tile>
+ <tile id="23"><properties><property name="object_type" value="house_bottom" /></properties><image source="objects/house_bottom.png" width="190" height="182" /></tile>
+ <tile id="24"><properties><property name="object_type" value="house_main" /></properties><image source="objects/house_main.png" width="193" height="198" /></tile>
  <tile id="25"><properties><property name="object_type" value="house_small" /></properties><image source="objects/house_small.png" width="105" height="207" /></tile>
  <tile id="26"><properties><property name="object_type" value="log" /></properties><image source="objects/log.png" width="74" height="45" /></tile>
  <tile id="27"><properties><property name="object_type" value="log_horizontal" /></properties><image source="objects/log_horizontal.png" width="130" height="55" /></tile>

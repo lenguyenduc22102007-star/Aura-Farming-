@@ -2039,9 +2039,10 @@ public class InGameController {
             boolean colX_obj = false;
             boolean colY_obj = false;
             boolean colXY_obj = false;
-            boolean onDockX  = (boatEntity != null && boatEntity.isOnWalkableDock(footBoxX));
-            boolean onDockY  = (boatEntity != null && boatEntity.isOnWalkableDock(footBoxY));
-            boolean onDockXY = (boatEntity != null && boatEntity.isOnWalkableDock(footBoxXY));
+            boolean onDockOld = (boatEntity != null && boatEntity.isOnWalkableDock(oldFootBox));
+            boolean onDockX   = (boatEntity != null && boatEntity.isOnWalkableDock(footBoxX));
+            boolean onDockY   = (boatEntity != null && boatEntity.isOnWalkableDock(footBoxY));
+            boolean onDockXY  = (boatEntity != null && boatEntity.isOnWalkableDock(footBoxXY));
             javafx.geometry.Rectangle2D bridgeWalkableDeck = null;
 
             if (boatEntity != null) {
@@ -2332,12 +2333,13 @@ public class InGameController {
             if (movingDiag && isBlockedByObstacle(oldBox, playerBoxXY, objBox)) colXY_obj = true;
         }
         
+            boolean oldBlockedByWater = !onDockOld && isFootBoxBlockedByRiverOrCliff(oldFootBox, bridgeWalkableDeck);
             boolean waterX = !onDockX
                     && isFootBoxBlockedByRiverOrCliff(footBoxX, bridgeWalkableDeck)
-                    && !isFootBoxBlockedByRiverOrCliff(oldFootBox, bridgeWalkableDeck);
+                    && !oldBlockedByWater;
             boolean waterY = !onDockY
                     && isFootBoxBlockedByRiverOrCliff(footBoxY, bridgeWalkableDeck)
-                    && !isFootBoxBlockedByRiverOrCliff(oldFootBox, bridgeWalkableDeck);
+                    && !oldBlockedByWater;
 
             if (waterX) nextX = playerX;
             if (waterY) nextY = playerY;
@@ -2352,7 +2354,7 @@ public class InGameController {
             // Chặn đi chéo lọt vào vách đất bờ sông hoặc mặt nước
             if (nextX != playerX && nextY != playerY && !onDockXY) {
                 if (isFootBoxBlockedByRiverOrCliff(footBoxXY, bridgeWalkableDeck)
-                        && !isFootBoxBlockedByRiverOrCliff(oldFootBox, bridgeWalkableDeck)) {
+                        && !oldBlockedByWater) {
                     if (Math.abs(dx) >= Math.abs(dy)) nextY = playerY;
                     else nextX = playerX;
                 }
