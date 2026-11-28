@@ -2226,17 +2226,17 @@ public class InGameController {
                 hh = oh * 0.28;
                 cx = ox + (ow - hw) / 2;
                 cy = oy + oh - hh - 6;
-            } else if (idLow.contains("fence_v") || idLow.contains("wire_fence_v")) {
-                // Hàng rào dọc: gọn sát thân cọc gỗ
-                hw = Math.max(12, ow * 0.65);
-                hh = oh * 0.86;
+            } else if (idLow.contains("fence_v") || idLow.contains("wire_fence_v") || (idLow.contains("fence") && idLow.endsWith("_v"))) {
+                // Hàng rào dọc (kể cả fence_orchard_perm_v): chặn kín toàn bộ chiều cao đoạn rào để không đi xuyên qua
+                hw = Math.max(14, ow * 0.75);
+                hh = oh;
                 cx = ox + (ow - hw) / 2;
-                cy = oy + (oh - hh) / 2;
+                cy = oy;
             } else if (idLow.contains("fence")) {
-                // Hàng rào ngang / xiên / rào dây ngang
-                hw = ow * 0.90;
-                hh = Math.max(14, oh * 0.58);
-                cx = ox + (ow - hw) / 2;
+                // Hàng rào ngang / xiên / rào vườn cây ăn quả: chặn kín toàn bộ chiều rộng để không lọt góc
+                hw = ow;
+                hh = Math.max(16, oh * 0.62);
+                cx = ox;
                 cy = oy + oh - hh;
             } else if (idLow.contains("garden_bed")) {
                 // Luống gỗ trồng bí ngô: chặn gọn khung gỗ
@@ -6296,7 +6296,7 @@ public class InGameController {
         updateSurvivalHud(animTimeSec);
     }
 
-    /** Kiểm tra nhân vật có đang đứng trên cỏ sát bờ con sông (không ở trên thuyền và không đứng giữa cầu) để bấm [R] uống nước hay không. */
+    /** Kiểm tra nhân vật có đang đứng sát mép bờ sông (hoặc trên cầu tàu, không đứng trên cầu gỗ/bậc cầu) để bấm [R] uống nước hay không. */
     private boolean isNearRiverBankForDrink() {
         if (farmMap == null || isOnBoat || isPlayerOnBridge()) return false;
         if (boatEntity != null && (boatEntity.isPlayerAboard() || boatEntity.isTransitioning())) return false;
@@ -6305,24 +6305,28 @@ public class InGameController {
         double footTopY = playerY + 58.0;
         double footBottomY = playerY + 68.0;
 
-        // Mở rộng vùng nhận diện lên trên phần cỏ sát mép bờ Bắc (kể cả đường cong mố cỏ quanh chân cầu) và mép cỏ bờ Nam
-        double northGrassEdgeY = getNorthShoreGrassMaxY(footX);
-        if (footBottomY <= northGrassEdgeY + 4.0 && (northGrassEdgeY - footBottomY) <= 56.0) {
-            return true;
-        }
-        if (footTopY >= worldRiverBotY - 4.0 && (footTopY - worldRiverBotY) <= 56.0) {
-            return true;
+        // Không cho uống nước khi đứng trên mặt cầu gỗ hoặc hai đầu bậc thềm cầu
+        if (bridgeWoodRightX > bridgeWoodLeftX
+                && footX >= (bridgeWoodLeftX - 16.0)
+                && footX <= (bridgeWoodRightX + 16.0)) {
+            return false;
         }
 
-        int col = (int) (footX / Constant.CELL_SIZE);
-        int row = (int) (footBottomY / Constant.CELL_SIZE);
-        for (int dr = -1; dr <= 1; dr++) {
-            for (int dc = -1; dc <= 1; dc++) {
-                Cell c = farmMap.getCell(row + dr, col + dc);
-                if (c != null && c.getTerrain() == TerrainType.WATER) {
-                    return true;
-                }
+        // Cho phép uống nước khi đứng trên cầu tàu gỗ (sát mặt sông)
+        if (boatEntity != null) {
+            javafx.geometry.Rectangle2D footBox = new javafx.geometry.Rectangle2D(playerX + 12.0, footTopY, 20.0, 10.0);
+            if (boatEntity.isOnWalkableDock(footBox)) {
+                return true;
             }
+        }
+
+        // Chỉ cho phép uống khi bàn chân đứng sát mép bờ sông Bắc hoặc Nam (trong vòng 22px sát mép cỏ bờ sông)
+        double northGrassEdgeY = getNorthShoreGrassMaxY(footX);
+        if (footBottomY >= (northGrassEdgeY - 22.0) && footBottomY <= (northGrassEdgeY + 6.0)) {
+            return true;
+        }
+        if (footTopY >= (worldRiverBotY - 6.0) && footTopY <= (worldRiverBotY + 22.0)) {
+            return true;
         }
         return false;
     }
