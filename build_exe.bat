@@ -24,7 +24,7 @@ if not defined JDK_BIN (
     )
 )
 if not defined JDK_BIN (
-    echo [ERROR] Khong tim thay jpackage.exe! Hay cai JDK 17+ va dat bien JAVA_HOME.
+    echo [ERROR] Khong tim thay jpackage.exe! Hay cai JDK 26 va dat bien JAVA_HOME.
     pause
     exit /b 1
 )
