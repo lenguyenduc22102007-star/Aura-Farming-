@@ -141,6 +141,22 @@ public class InGameController {
     private final model.factory.MarketManager marketManager = new model.factory.MarketManager();
     private final model.festival.FestivalManager festivalManager = new model.festival.FestivalManager();
     private final view.mine.MineManager mineManager = new view.mine.MineManager();
+    private static final double MINE_MAP_W = 1280.0;
+    private static final double MINE_MAP_H = 714.0;
+    private boolean inMineMap = false;
+    private boolean mineTransitionRunning = false;
+    private double savedOverworldX = 0.0, savedOverworldY = 0.0;
+    private double[] mineEntranceDoorPoint = null;
+    private javafx.scene.shape.Rectangle mineBackdrop = null;
+    private Pane mineWorldGroup = null;
+    private javafx.scene.transform.Scale mineWorldScale = null;
+    private Pane mineMapPane = null;
+    private Pane mineEntityPane = null;
+    private final java.util.List<ImageView> mineCaveRockViews = new java.util.ArrayList<>();
+    private final java.util.List<javafx.geometry.Rectangle2D> mineCaveWallColliders = new java.util.ArrayList<>();
+    private final java.util.List<javafx.scene.shape.Circle> mineTorchGlows = new java.util.ArrayList<>();
+    private final double mineExitX = 0.055 * MINE_MAP_W;
+    private final double mineExitY = 0.640 * MINE_MAP_H;
     private javafx.scene.layout.StackPane activeSleepDialog = null;
     private boolean sleepTransitionRunning = false;
     private boolean isSitting = false;
@@ -538,14 +554,14 @@ public class InGameController {
 
         // Chặn phím TAB khỏi cơ chế chuyển focus mặc định của JavaFX để mở/đóng Cuốn Sổ Quản Lý 5 Tab mượt mà
         rootPane.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, ev -> {
-            if (ev.getCode() == KeyCode.TAB && !sleepTransitionRunning) {
+            if (ev.getCode() == KeyCode.TAB && !sleepTransitionRunning && !mineTransitionRunning) {
                 ev.consume();
                 toggleGameBook(view.ui.GameBookOverlay.TAB_STORAGE);
             }
         });
 
         rootPane.setOnKeyPressed(event -> {
-            if (sleepTransitionRunning) {
+            if (sleepTransitionRunning || mineTransitionRunning) {
                 event.consume();
                 return;
             }
@@ -565,12 +581,12 @@ public class InGameController {
                 case DIGIT6:  selectTool(fertilizerBag, fertilizerTool); break;
                 case DIGIT7:  openFeedBagPicker();                 break;
                 case C:
-                    if (isNewPress && !router.hasOverlay() && !isOnBoat && !isSunbathing) {
+                    if (isNewPress && !inMineMap && !router.hasOverlay() && !isOnBoat && !isSunbathing) {
                         trySitAtCampfire();
                     }
                     break;
                 case U:
-                    if (isNewPress && !router.hasOverlay() && isSitting) {
+                    if (isNewPress && !inMineMap && !router.hasOverlay() && isSitting) {
                         standUpFromCampfire();
                     }
                     break;
@@ -580,7 +596,7 @@ public class InGameController {
                     }
                     break;
                 case R:
-                    if (isNewPress && !router.hasOverlay()) {
+                    if (isNewPress && !inMineMap && !router.hasOverlay()) {
                         tryDrinkRiverWater();
                     }
                     break;
@@ -621,7 +637,7 @@ public class InGameController {
                     break;
                 case G:
                     event.consume();
-                    if (isNewPress && !router.hasOverlay() && !isOnBoat && npcManager != null) {
+                    if (isNewPress && !inMineMap && !router.hasOverlay() && !isOnBoat && npcManager != null) {
                         view.npc.NpcManager.NpcTarget nearNpc = npcManager.findNearestNpc(playerX + 22.0, playerY + 52.0, 84.0);
                         if (nearNpc != null) {
                             openNpcGiftOverlay(nearNpc);
@@ -631,7 +647,7 @@ public class InGameController {
                     toggleFishingGuide();
                     break;
                 case V:
-                    if (isNewPress && !router.hasOverlay() && !isOnBoat && !isSitting && !isSunbathing) {
+                    if (isNewPress && !inMineMap && !router.hasOverlay() && !isOnBoat && !isSitting && !isSunbathing) {
                         tryPlaceAutoSprinklerUnderFeet();
                     }
                     break;
@@ -797,6 +813,23 @@ public class InGameController {
             return;
         }
 
+        // Bên trong bản đồ Hầm Mỏ Khai Khoáng: chỉ cho phép dùng Cuốc (Hoe) đập các tảng quặng
+        if (inMineMap) {
+            if (curToolCheck instanceof Hoe) {
+                if (mineManager.tryStrikeRock(targetX, targetY, playerX + 22.0, playerY + 52.0,
+                        player, particleSystem, this::spawnFloatingText, this::notifyMineResult)) {
+                    updateSurvivalHud(animTimeSec);
+                    triggerToolAnimation("HOE", -1, -1);
+                } else {
+                    notify("⛏ Tiến lại gần tảng đá quặng rồi bấm [SPACE] bằng Cuốc để khai thác!");
+                }
+            } else {
+                notify("⛏ Trong Hầm Mỏ hãy chọn Cuốc (phím [2]) rồi bấm [SPACE] vào tảng quặng để đào!");
+            }
+            rootPane.requestFocus();
+            return;
+        }
+
         // Rìu (Axe): chặt các cây gỗ quanh rìa nông trại để thu hoạch Củi khô (HP=4, +4 Củi khô, mọc lại sau 3 ngày)
         if (curToolCheck instanceof Axe) {
             tryChopNearestTree(targetX, targetY);
@@ -804,10 +837,10 @@ public class InGameController {
             return;
         }
 
-        // Cuốc (Hoe): ưu tiên đập tảng đá mỏ quặng ở Khu Khai Khoáng Mini trước khi kiểm tra khu trồng trọt!
+        // Cuốc (Hoe): ưu tiên đập tảng đá mỏ quặng trước khi kiểm tra khu trồng trọt!
         if (curToolCheck instanceof Hoe) {
             if (mineManager.tryStrikeRock(targetX, targetY, playerX + 22.0, playerY + 52.0,
-                    player, particleSystem, this::spawnFloatingText, this::notify)) {
+                    player, particleSystem, this::spawnFloatingText, this::notifyMineResult)) {
                 updateSurvivalHud(animTimeSec);
                 triggerToolAnimation("HOE", -1, -1);
                 rootPane.requestFocus();
@@ -1142,6 +1175,9 @@ public class InGameController {
         double saveY = (boatEntity != null && boatEntity.isLockedToBoat()) ? boatEntity.getDisembarkPlayerY() : playerY;
         p.setProperty("view.playerX", Double.toString(saveX));
         p.setProperty("view.playerY", Double.toString(saveY));
+        p.setProperty("view.inMineMap", Boolean.toString(inMineMap));
+        p.setProperty("view.savedOverworldX", Double.toString(savedOverworldX));
+        p.setProperty("view.savedOverworldY", Double.toString(savedOverworldY));
         p.setProperty("view.facing", facing);
         p.setProperty("view.elapsed", Long.toString(elapsedTimeInDay));
         p.setProperty("view.clock24h", "true");
@@ -1284,6 +1320,40 @@ public class InGameController {
             marketManager.load(p);
             festivalManager.load(p);
             mineManager.load(p, entityPane);
+            boolean savedInMine = Boolean.parseBoolean(p.getProperty("view.inMineMap", "false"));
+            if (savedInMine && mineMapPane != null && mineEntityPane != null) {
+                savedOverworldX = Double.parseDouble(p.getProperty("view.savedOverworldX",
+                        mineEntranceDoorPoint != null ? Double.toString(mineEntranceDoorPoint[0] - 22.0) : Double.toString(playerX)));
+                savedOverworldY = Double.parseDouble(p.getProperty("view.savedOverworldY",
+                        mineEntranceDoorPoint != null ? Double.toString(mineEntranceDoorPoint[1] - 20.0) : Double.toString(playerY)));
+                double caveRestoreX = playerX;
+                double caveRestoreY = playerY;
+                applyMineMapState(true);
+                playerX = Math.max(18.0, Math.min(MINE_MAP_W - 60.0, caveRestoreX));
+                playerY = Math.max(18.0, Math.min(MINE_MAP_H - 90.0, caveRestoreY));
+                if (playerCharacter != null) {
+                    playerCharacter.setTranslateX(playerX);
+                    playerCharacter.setTranslateY(playerY);
+                }
+            } else {
+                if (inMineMap) {
+                    applyMineMapState(false);
+                }
+                if (farmMap != null) {
+                    double owMapW = farmMap.getWidth() * Constant.CELL_SIZE;
+                    double owMapH = farmMap.getHeight() * Constant.CELL_SIZE;
+                    if (!Double.isFinite(playerX) || playerX < 0.0 || playerX > owMapW - 42.0) {
+                        playerX = Math.max(0.0, Math.min(owMapW - 42.0, Double.isFinite(playerX) ? playerX : 522.0));
+                    }
+                    if (!Double.isFinite(playerY) || playerY < 0.0 || playerY > owMapH - 68.0) {
+                        playerY = Math.max(0.0, Math.min(owMapH - 68.0, Double.isFinite(playerY) ? playerY : 522.0));
+                    }
+                    if (playerCharacter != null) {
+                        playerCharacter.setTranslateX(playerX);
+                        playerCharacter.setTranslateY(playerY);
+                    }
+                }
+            }
             if (npcManager != null) {
                 npcManager.load(p);
             }
@@ -1532,10 +1602,10 @@ public class InGameController {
                         return;
                     }
                     // Dây chuyền Nhà Máy luôn chạy ngầm theo thời gian thực ngay cả khi người chơi đang làm việc ngoài đồng (hoặc mở Sổ Quản Lý)
-                    if (activeFactoryView == null && !sleepTransitionRunning) {
+                    if (activeFactoryView == null && !sleepTransitionRunning && !mineTransitionRunning) {
                         factoryManager.update(dtSec);
                     }
-                    if (!router.hasOverlay() && !sleepTransitionRunning) {
+                    if (!router.hasOverlay() && !sleepTransitionRunning && !mineTransitionRunning) {
                         updatePlayerPosition(dtSec, animTimeSec);
                         updateRainEffect(dtSec);
                         updateFestivalEffectsAndCheckReward(dtSec);
@@ -1549,9 +1619,29 @@ public class InGameController {
                         // Chuyển màu nền thời tiết mượt mà bằng nội suy GPU (không chạm CSS rootPane gây khựng)
                         if (weatherTintRect != null && !currentWeatherTint.equals(targetWeatherTint)) {
                             double blend = Math.min(1.0, dtSec * 4.5);
-                            currentWeatherTint = currentWeatherTint.interpolate(targetWeatherTint, blend);
-                            if (Math.abs(currentWeatherTint.getOpacity() - targetWeatherTint.getOpacity()) < 0.002
-                                    && Math.abs(currentWeatherTint.getRed() - targetWeatherTint.getRed()) < 0.004) {
+                            Color interpTarget = targetWeatherTint;
+                            if (currentWeatherTint.getOpacity() < 0.001 && targetWeatherTint.getOpacity() > 0.001) {
+                                currentWeatherTint = new Color(
+                                        targetWeatherTint.getRed(),
+                                        targetWeatherTint.getGreen(),
+                                        targetWeatherTint.getBlue(),
+                                        0.0
+                                );
+                            } else if (targetWeatherTint.getOpacity() < 0.001 && currentWeatherTint.getOpacity() > 0.001) {
+                                interpTarget = new Color(
+                                        currentWeatherTint.getRed(),
+                                        currentWeatherTint.getGreen(),
+                                        currentWeatherTint.getBlue(),
+                                        0.0
+                                );
+                            }
+                            currentWeatherTint = currentWeatherTint.interpolate(interpTarget, blend);
+                            if (targetWeatherTint.getOpacity() < 0.001 && currentWeatherTint.getOpacity() < 0.002) {
+                                currentWeatherTint = targetWeatherTint;
+                            } else if (Math.abs(currentWeatherTint.getOpacity() - targetWeatherTint.getOpacity()) < 0.002
+                                    && Math.abs(currentWeatherTint.getRed() - targetWeatherTint.getRed()) < 0.004
+                                    && Math.abs(currentWeatherTint.getGreen() - targetWeatherTint.getGreen()) < 0.004
+                                    && Math.abs(currentWeatherTint.getBlue() - targetWeatherTint.getBlue()) < 0.004) {
                                 currentWeatherTint = targetWeatherTint;
                             }
                             weatherTintRect.setFill(currentWeatherTint);
@@ -1898,46 +1988,62 @@ public class InGameController {
             }
         }
 
-        boolean lockedOnBoat = false;
-        if (boatEntity != null && boatEntity.isTransitioning()) {
-            // Đang bước mượt lên hoặc rời thuyền
-            boolean steppingOntoBoat = !boatEntity.isPlayerAboard();
-            double[] pos = boatEntity.stepTransition();
-            playerX = pos[0];
-            playerY = pos[1];
-            isWalking = true;
-            facing = steppingOntoBoat ? "DOWN" : "UP";
-            lockedOnBoat = true;
-            isOnBoat = boatEntity.isPlayerAboard();
-        } else if (boatEntity != null && boatEntity.isPlayerAboard()) {
-            // Nhân vật đang đứng trên thuyền: đồng bộ 100% tọa độ X (theo chiều chèo) & Y (nhịp dập dềnh) + Camera tự bám theo
-            isOnBoat = true;
-            if (!activelyFishing && dirX == 0 && dirY < 0 && boatEntity.canToggleNow()) {
-                if (isBoatCenterUnderBridge()) {
-                    notify("Đang ở dưới gầm cầu — hãy chèo qua hẳn bên kia rồi lên bờ!");
-                } else {
-                    // Nhấn W / UP khi đang dừng thuyền để bước lên bờ bắc
-                    boatEntity.startDisembarking();
-                }
-            } else {
-                playerX = boatEntity.getBoardedPlayerX();
-                playerY = boatEntity.getSyncedPlayerY();
-                if (activelyFishing) facing = "DOWN";
-                else if (dirX < 0)   facing = "DOWN_LEFT";
-                else if (dirX > 0)   facing = "DOWN_RIGHT";
-                else                 facing = "DOWN";
+        // Cập nhật ánh sáng đuốc cháy bập bùng trong hang động Hầm Mỏ
+        if (inMineMap && !mineTorchGlows.isEmpty()) {
+            for (int ti = 0; ti < mineTorchGlows.size(); ti++) {
+                javafx.scene.shape.Circle glow = mineTorchGlows.get(ti);
+                double flicker = 0.78 + 0.22 * Math.sin(timeSec * 6.4 + ti * 1.9) * Math.cos(timeSec * 3.1 + ti);
+                glow.setOpacity(flicker);
+                double sc = 0.94 + 0.12 * Math.sin(timeSec * 5.2 + ti * 2.3);
+                glow.setScaleX(sc);
+                glow.setScaleY(sc);
             }
-            isWalking = false;
-            lockedOnBoat = true;
+        }
+
+        boolean lockedOnBoat = false;
+        if (!inMineMap) {
+            if (boatEntity != null && boatEntity.isTransitioning()) {
+                // Đang bước mượt lên hoặc rời thuyền
+                boolean steppingOntoBoat = !boatEntity.isPlayerAboard();
+                double[] pos = boatEntity.stepTransition();
+                playerX = pos[0];
+                playerY = pos[1];
+                isWalking = true;
+                facing = steppingOntoBoat ? "DOWN" : "UP";
+                lockedOnBoat = true;
+                isOnBoat = boatEntity.isPlayerAboard();
+            } else if (boatEntity != null && boatEntity.isPlayerAboard()) {
+                // Nhân vật đang đứng trên thuyền: đồng bộ 100% tọa độ X (theo chiều chèo) & Y (nhịp dập dềnh) + Camera tự bám theo
+                isOnBoat = true;
+                if (!activelyFishing && dirX == 0 && dirY < 0 && boatEntity.canToggleNow()) {
+                    if (isBoatCenterUnderBridge()) {
+                        notify("Đang ở dưới gầm cầu — hãy chèo qua hẳn bên kia rồi lên bờ!");
+                    } else {
+                        // Nhấn W / UP khi đang dừng thuyền để bước lên bờ bắc
+                        boatEntity.startDisembarking();
+                    }
+                } else {
+                    playerX = boatEntity.getBoardedPlayerX();
+                    playerY = boatEntity.getSyncedPlayerY();
+                    if (activelyFishing) facing = "DOWN";
+                    else if (dirX < 0)   facing = "DOWN_LEFT";
+                    else if (dirX > 0)   facing = "DOWN_RIGHT";
+                    else                 facing = "DOWN";
+                }
+                isWalking = false;
+                lockedOnBoat = true;
+            } else {
+                isOnBoat = false;
+                if (boatEntity != null && dirY > 0 && boatEntity.isAtDockEdgeForWalkBoard(playerX, playerY) && boatEntity.canToggleNow()) {
+                    // Đi thẳng xuống cuối cầu tàu -> tự động bước lên sàn sau của thuyền
+                    boatEntity.startBoarding(playerX, playerY);
+                    facing = "DOWN";
+                    isWalking = true;
+                    lockedOnBoat = true;
+                }
+            }
         } else {
             isOnBoat = false;
-            if (boatEntity != null && dirY > 0 && boatEntity.isAtDockEdgeForWalkBoard(playerX, playerY) && boatEntity.canToggleNow()) {
-                // Đi thẳng xuống cuối cầu tàu -> tự động bước lên sàn sau của thuyền
-                boatEntity.startBoarding(playerX, playerY);
-                facing = "DOWN";
-                isWalking = true;
-                lockedOnBoat = true;
-            }
         }
 
         // Tụt chỉ số Đói & Khát tự nhiên rất nhẹ: giữ no ~4 tiếng trong game mới bắt đầu tụt Đói, Khát chỉ tụt nhanh khi làm việc nhiều
@@ -2017,11 +2123,14 @@ public class InGameController {
             double nextX = playerX + dx;
             double nextY = playerY + dy;
 
+            double activeLimitW = inMineMap ? MINE_MAP_W : mapW;
+            double activeLimitH = inMineMap ? MINE_MAP_H : mapH;
+
             // Giới hạn không cho nhân vật đi ra ngoài rìa bản đồ
             if (nextX < 0) nextX = 0;
             if (nextY < 0) nextY = 0;
-            if (nextX > mapW - 42) nextX = mapW - 42;
-            if (nextY > mapH - 68) nextY = mapH - 68;
+            if (nextX > activeLimitW - 42) nextX = activeLimitW - 42;
+            if (nextY > activeLimitH - 68) nextY = activeLimitH - 68;
 
             // Foot Hitbox thực tại đế dép dưới cùng của sprite Luffy (x + 12..32, y + 58..68; đáy dép đúng bằng y + 68)
             javafx.geometry.Rectangle2D oldFootBox = new javafx.geometry.Rectangle2D(playerX + 12.0, playerY + 58.0, 20.0, 10.0);
@@ -2039,6 +2148,38 @@ public class InGameController {
             boolean colX_obj = false;
             boolean colY_obj = false;
             boolean colXY_obj = false;
+
+            if (inMineMap) {
+                // Va chạm vách hang động, đá trang trí và các tảng quặng chưa vỡ bên trong Hầm Mỏ
+                for (javafx.geometry.Rectangle2D wall : mineCaveWallColliders) {
+                    if (isBlockedByObstacle(oldBox, playerBoxX, wall)) colX_obj = true;
+                    if (isBlockedByObstacle(oldBox, playerBoxY, wall)) colY_obj = true;
+                    if (movingDiag && isBlockedByObstacle(oldBox, playerBoxXY, wall)) colXY_obj = true;
+                }
+                for (ImageView rockView : mineCaveRockViews) {
+                    if (!rockView.isVisible() || mineManager.isRockBrokenView(rockView)) continue;
+                    double rx = rockView.getLayoutX();
+                    double ry = rockView.getLayoutY();
+                    double rw = rockView.getFitWidth();
+                    double rh = rockView.getFitHeight();
+                    double hw = rw * 0.70;
+                    double hh = rh * 0.46;
+                    javafx.geometry.Rectangle2D rBox = new javafx.geometry.Rectangle2D(
+                        rx + (rw - hw) * 0.5, ry + rh - hh - 4.0, hw, hh
+                    );
+                    if (isBlockedByObstacle(oldBox, playerBoxX, rBox)) colX_obj = true;
+                    if (isBlockedByObstacle(oldBox, playerBoxY, rBox)) colY_obj = true;
+                    if (movingDiag && isBlockedByObstacle(oldBox, playerBoxXY, rBox)) colXY_obj = true;
+                }
+                if (colX_obj) nextX = playerX;
+                if (colY_obj) nextY = playerY;
+                if (!colX_obj && !colY_obj && colXY_obj) {
+                    if (Math.abs(dx) >= Math.abs(dy)) nextY = playerY;
+                    else nextX = playerX;
+                }
+                playerX = nextX;
+                playerY = nextY;
+            } else {
             boolean onDockOld = (boatEntity != null && boatEntity.isOnWalkableDock(oldFootBox));
             boolean onDockX   = (boatEntity != null && boatEntity.isOnWalkableDock(footBoxX));
             boolean onDockY   = (boatEntity != null && boatEntity.isOnWalkableDock(footBoxY));
@@ -2139,6 +2280,26 @@ public class InGameController {
                     if (movingDiag && isBlockedByObstacle(oldBox, playerBoxXY, bottomPillar)) colXY_obj = true;
                     continue;
                 }
+                if (idLower.equals("mine_entrance")) {
+                    // Cổng Hầm Mỏ Đá: chặn kín đồi đá hai bên và ngay ngưỡng cửa gỗ MINE (không cho đi xuyên vào trong cửa),
+                    // chỉ chừa đoạn đường ray phía trước để nhân vật đứng rõ trước cổng và bấm [E]
+                    javafx.geometry.Rectangle2D leftSlope = new javafx.geometry.Rectangle2D(
+                        ox + ow * 0.02, oy + oh * 0.24, ow * 0.23, oh * 0.48
+                    );
+                    javafx.geometry.Rectangle2D doorThreshold = new javafx.geometry.Rectangle2D(
+                        ox + ow * 0.24, oy + oh * 0.20, ow * 0.24, oh * 0.57
+                    );
+                    javafx.geometry.Rectangle2D rightMound = new javafx.geometry.Rectangle2D(
+                        ox + ow * 0.47, oy + oh * 0.20, ow * 0.49, oh * 0.68
+                    );
+                    javafx.geometry.Rectangle2D[] mineBlockers = { leftSlope, doorThreshold, rightMound };
+                    for (javafx.geometry.Rectangle2D mb : mineBlockers) {
+                        if (isBlockedByObstacle(oldBox, playerBoxX, mb)) colX_obj = true;
+                        if (isBlockedByObstacle(oldBox, playerBoxY, mb)) colY_obj = true;
+                        if (movingDiag && isBlockedByObstacle(oldBox, playerBoxXY, mb)) colXY_obj = true;
+                    }
+                    continue;
+                }
                 if (idLower.equals("farm_gate") || idLower.equals("rustic_farm_gate")) {
                     // Cổng Chào Nông Trại (FARM_GATE): chỉ chặn 2 trụ đá trái & phải, để trống lối đi giữa vòm cổng
                     javafx.geometry.Rectangle2D leftPillar  = new javafx.geometry.Rectangle2D(ox + 6.0, oy + oh - 34.0, 28.0, 30.0);
@@ -2177,15 +2338,16 @@ public class InGameController {
                     objView.setUserData((oy + oh * 0.22) + tDiag * (oh * 0.66));
                     continue;
                 }
-                // Chỉ bỏ qua va chạm với các decal phẳng sát mặt đất và ghế tắm nắng (KHÔNG bỏ qua tree_bush, bush, flag, wood_sticks, clay_pot, dirt_mound, pool_umbrella)
+                // Bỏ qua va chạm với các decal phẳng sát mặt đất, nền đá quanh cửa hầm mỏ, bụi cỏ (trừ tree_bush có thân cây) và ghế tắm nắng
                 if (idLower.isEmpty() || idLower.equals("river_north_abutment") || idLower.equals("farm_bed_frame") || idLower.startsWith("ground_") ||
-                    idLower.startsWith("wildflowers") || idLower.contains("crop") ||
+                    idLower.startsWith("mine_ground_") || idLower.startsWith("wildflowers") || idLower.contains("crop") ||
                     idLower.contains("pumpkin") || idLower.startsWith("dirt_spot") || idLower.contains("path") ||
                     idLower.contains("terrain") || idLower.contains("wheat") || idLower.contains("construction") ||
                     idLower.contains("farm_rake") || idLower.contains("farm_hoe") || idLower.contains("farm_shovel") ||
                     idLower.contains("flower") || idLower.contains("pebble") || idLower.contains("broken_") ||
                     idLower.contains("grass_patch") || idLower.contains("windmill_blades") ||
-                    idLower.contains("pool_lounger")) continue;
+                    idLower.contains("pool_lounger") ||
+                    (idLower.contains("bush") && !idLower.contains("tree"))) continue;
             }
 
             // Điều chỉnh hitbox chuẩn xác theo từng loại vật thể để không bị đi xuyên qua
@@ -2262,12 +2424,18 @@ public class InGameController {
                 hh = oh * 0.20;
                 cx = ox + (ow - hw) / 2;
                 cy = oy + oh - hh - 4;
-            } else if (idLow.contains("bush")) {
-                // Bụi rậm lớn: chặn lõi chân bụi để vẫn lách qua khe hẹp xung quanh
-                hw = ow * 0.56;
-                hh = oh * 0.38;
+            } else if (idLow.equals("mine_cart")) {
+                // Xe đẩy quặng gỗ: chặn kín thân thùng xe & bánh xe để không đi xuyên qua từ mọi hướng
+                hw = ow * 0.84;
+                hh = oh * 0.56;
+                cx = ox + ow * 0.08;
+                cy = oy + oh * 0.40;
+            } else if (idLow.contains("water_trough")) {
+                // Máng nước gỗ: chặn gọn đúng thân máng để không lọt mép hai bên và khớp chuẩn chiều sâu 2.5D với chân nhân vật
+                hw = ow * 0.88;
+                hh = oh * 0.54;
                 cx = ox + (ow - hw) / 2;
-                cy = oy + oh - hh - 4;
+                cy = oy + oh - hh - 2;
             } else if (idLow.equals("log")) {
                 // Khúc gỗ nằm ngang cạnh lửa trại: ôm sát thân gỗ
                 hw = ow * 0.82;
@@ -2275,7 +2443,7 @@ public class InGameController {
                 cx = ox + (ow - hw) / 2;
                 cy = oy + oh - hh - 4;
             } else if (idLow.contains("rock") || idLow.contains("stump") || idLow.contains("crate") ||
-                       idLow.contains("well") || idLow.contains("water_trough") || idLow.contains("wood_plank") ||
+                       idLow.contains("well") || idLow.contains("wood_plank") ||
                        idLow.contains("wood_sticks") || idLow.contains("clay_pot") || idLow.contains("dirt_mound") ||
                        idLow.contains("log") || idLow.equals("mine_anvil")) {
                 if (idLow.equals("mine_rock") && mineManager.isRockBrokenView(objView)) {
@@ -2362,6 +2530,7 @@ public class InGameController {
 
             playerX = nextX;
             playerY = nextY;
+            }
         }
 
         // Ẩn bóng chân mặt đất & dụng cụ đất liền khi đang ở trong khoang thuyền, nằm tắm nắng hoặc ngồi bếp lửa
@@ -2433,11 +2602,11 @@ public class InGameController {
             luffySpriteView.setSmooth(false);
             if (isSunbathing && Assets.LUFFY_SUNBATHE != null) {
                 // Tư thế nằm tắm nắng dọc theo ghế bãi biển (đầu gác gối, mũ rơm đặt trên bụng)
-                if (luffySpriteView.getFitWidth() != 49.0 || luffySpriteView.getFitHeight() != 111.0) {
-                    luffySpriteView.setFitWidth(49.0);
-                    luffySpriteView.setFitHeight(111.0);
-                    luffySpriteView.setX(-2.5);
-                    luffySpriteView.setY(-45.0);
+                if (luffySpriteView.getFitWidth() != 39.0 || luffySpriteView.getFitHeight() != 88.0) {
+                    luffySpriteView.setFitWidth(39.0);
+                    luffySpriteView.setFitHeight(88.0);
+                    luffySpriteView.setX(3.0);
+                    luffySpriteView.setY(-32.0);
                 }
                 luffySpriteView.setScaleX(1.0);
                 luffySpriteView.setImage(Assets.LUFFY_SUNBATHE);
@@ -2848,35 +3017,39 @@ public class InGameController {
         double screenH = rootPane.getHeight();
         if (screenW == 0) screenW = 1200; // Fallback
         if (screenH == 0) screenH = 800;  // Fallback
-        
-        double screenCenterX = screenW / 2.0; 
-        double screenCenterY = screenH / 2.0;
 
-        // Tính toán vị trí camera (muốn nhân vật ở giữa)
-        double camX = playerX - screenCenterX + 20;
-        double camY = playerY - screenCenterY + 20;
+        if (inMineMap && mineWorldGroup != null) {
+            // Cố định góc nhìn trong Hầm Mỏ: tự co vừa khít 100% toàn bộ hang động vào chính giữa vùng hiển thị, không trượt ra ngoài map
+            updateMineViewportFit();
+        } else {
+            double screenCenterX = screenW / 2.0; 
+            double screenCenterY = screenH / 2.0;
 
-        // Giới hạn camera không cho nhìn ra ngoài map (khắc phục mảng trống)
-        
-        double maxCamX = Math.max(0, mapW - screenW);
-        double maxCamY = Math.max(0, mapH - screenH);
-        
-        camX = Math.max(0, Math.min(camX, maxCamX));
-        camY = Math.max(0, Math.min(camY, maxCamY));
+            // Tính toán vị trí camera (muốn nhân vật ở giữa)
+            double camX = playerX - screenCenterX + 20;
+            double camY = playerY - screenCenterY + 20;
 
-        // Dịch chuyển ngược toàn bộ mặt đất theo camera
-        mapPane.setTranslateX(-camX); 
-        mapPane.setTranslateY(-camY);
-        if (entityPane != null) {
-            entityPane.setTranslateX(-camX);
-            entityPane.setTranslateY(-camY);
+            // Giới hạn camera không cho nhìn ra ngoài map (khắc phục mảng trống)
+            double maxCamX = Math.max(0, mapW - screenW);
+            double maxCamY = Math.max(0, mapH - screenH);
+            
+            camX = Math.max(0, Math.min(camX, maxCamX));
+            camY = Math.max(0, Math.min(camY, maxCamY));
+
+            // Dịch chuyển ngược toàn bộ mặt đất theo camera
+            mapPane.setTranslateX(-camX); 
+            mapPane.setTranslateY(-camY);
+            if (entityPane != null) {
+                entityPane.setTranslateX(-camX);
+                entityPane.setTranslateY(-camY);
+            }
         }
         
-        // Cập nhật vị trí ô đang hướng tới (Highlight) để dễ thao tác (ẩn khi đang đứng trên thuyền)
-        Cell fCell = getFacingCell();
+        // Cập nhật vị trí ô đang hướng tới (Highlight) để dễ thao tác (ẩn khi đang ở trong Hầm Mỏ hoặc trên thuyền)
+        Cell fCell = inMineMap ? null : getFacingCell();
         boolean hoeBlockedOutsideFarm = (playerController != null && playerController.getCurrentTool() instanceof Hoe
                 && (!isCellInFarmZone(fCell) || fCell == null || fCell.getTerrain() != TerrainType.DIRT));
-        if (!lockedOnBoat && fCell != null && facingHighlight != null && !isCellBlockedByStructure(fCell) && !hoeBlockedOutsideFarm) {
+        if (!inMineMap && !lockedOnBoat && fCell != null && facingHighlight != null && !isCellBlockedByStructure(fCell) && !hoeBlockedOutsideFarm) {
             facingHighlight.setVisible(true);
             facingHighlight.setTranslateX(fCell.getX() * Constant.CELL_SIZE);
             facingHighlight.setTranslateY(fCell.getY() * Constant.CELL_SIZE);
@@ -2885,22 +3058,24 @@ public class InGameController {
         }
 
         // Chỉ hiện bảng thông số đất (CELL, WATER, NUTR, CROP) khi nhân vật đứng bên trong Farming Zone
-        updateSoilStatusPanelVisibility(lockedOnBoat, fCell);
+        updateSoilStatusPanelVisibility(lockedOnBoat || inMineMap, fCell);
         
-        for (Animal animal : animals) {
-            animal.update();
-        }
+        if (!inMineMap) {
+            for (Animal animal : animals) {
+                animal.update();
+            }
 
-        // Xoay cánh quạt cối xay gió mượt mà
-        if (windmillBladeFrames != null && !windmillBladeViews.isEmpty()) {
-            long nowMs = System.currentTimeMillis();
-            if (nowMs - lastWindmillTick >= 180) {
-                lastWindmillTick = nowMs;
-                windmillFrameIdx = (windmillFrameIdx + 1) % windmillBladeFrames.length;
-                javafx.scene.image.Image fImg = windmillBladeFrames[windmillFrameIdx];
-                if (fImg != null) {
-                    for (ImageView bv : windmillBladeViews) {
-                        bv.setImage(fImg);
+            // Xoay cánh quạt cối xay gió mượt mà
+            if (windmillBladeFrames != null && !windmillBladeViews.isEmpty()) {
+                long nowMs = System.currentTimeMillis();
+                if (nowMs - lastWindmillTick >= 180) {
+                    lastWindmillTick = nowMs;
+                    windmillFrameIdx = (windmillFrameIdx + 1) % windmillBladeFrames.length;
+                    javafx.scene.image.Image fImg = windmillBladeFrames[windmillFrameIdx];
+                    if (fImg != null) {
+                        for (ImageView bv : windmillBladeViews) {
+                            bv.setImage(fImg);
+                        }
                     }
                 }
             }
@@ -2908,7 +3083,7 @@ public class InGameController {
         
         // Cập nhật Y-coordinate (chiều sâu 2.5D) cho nhân vật và vũ khí
         // Khi trên thuyền (hoặc đang bước lên/xuống): đặt Z-order nằm GIỮA boatBackLayer và boatFrontLayer
-        if (lockedOnBoat && boatEntity != null) {
+        if (!inMineMap && lockedOnBoat && boatEntity != null) {
             playerCharacter.setUserData(boatEntity.getBoardedPlayerSortY());
             if (luffyToolRig != null) {
                 luffyToolRig.setUserData(boatEntity.getBoardedPlayerSortY() + 0.5);
@@ -2922,11 +3097,14 @@ public class InGameController {
         }
 
         // Hiệu ứng thuyền & nhân vật chui lọt BÊN DƯỚI gầm cầu (mặt ván cầu che phía trên + bóng râm mượt)
-        updateBoatUnderBridgeEffect(lockedOnBoat);
+        if (!inMineMap) {
+            updateBoatUnderBridgeEffect(lockedOnBoat);
+        }
         
         // Sắp xếp động chiều sâu 2.5D — CHỈ sort khi thực sự có node đổi thứ tự (tránh phát event scene-graph mỗi frame)
-        if (entityPane != null) {
-            javafx.collections.ObservableList<javafx.scene.Node> children = entityPane.getChildren();
+        Pane activeDepthPane = (inMineMap && mineEntityPane != null) ? mineEntityPane : entityPane;
+        if (activeDepthPane != null) {
+            javafx.collections.ObservableList<javafx.scene.Node> children = activeDepthPane.getChildren();
             boolean alreadySorted = true;
             double prevY = Double.NEGATIVE_INFINITY;
             for (int i = 0, sz = children.size(); i < sz; i++) {
@@ -2975,8 +3153,21 @@ public class InGameController {
         farmGrid.setVisible(false);
 
         // Tạo khung bản đồ mới
+        inMineMap = false;
         if (mapPane != null) {
             ((StackPane) farmGrid.getParent()).getChildren().removeAll(mapPane, entityPane);
+        }
+        if (mineBackdrop != null || mineWorldGroup != null) {
+            if (mineBackdrop != null) {
+                mineBackdrop.widthProperty().unbind();
+                mineBackdrop.heightProperty().unbind();
+            }
+            ((StackPane) farmGrid.getParent()).getChildren().removeAll(mineBackdrop, mineWorldGroup);
+            mineBackdrop = null;
+            mineWorldGroup = null;
+            mineWorldScale = null;
+            mineMapPane = null;
+            mineEntityPane = null;
         }
         mapPane = new Pane();
         entityPane = new Pane();
@@ -3161,19 +3352,22 @@ public class InGameController {
                         // If it's a regular rect object (gid == 0), Y is top
                         double layoutY = (obj.gid > 0) ? ((obj.y - obj.height) * scale) : (obj.y * scale);
 
-                        // Giữ đúng tỷ lệ cho các sprite dễ bị méo khi kéo khung (đá bầu dục, xẻng sắt, thân cây nằm ngang) và neo chuẩn chân đế (bottom-center)
+                        // Giữ đúng tỷ lệ cho các sprite dễ bị méo khi kéo khung (đá bầu dục, thân cây nằm ngang) và thu gọn kích thước các vật dụng cuốc/xẻng/búa
                         if ((newOverrideImg == Assets.OBJ_ROCK_TALL_OVAL || newOverrideImg == Assets.OBJ_FALLEN_LOG_HORIZONTAL) && img.getWidth() > 0 && img.getHeight() > 0) {
                             double bottomCenterX = layoutX + fitW * 0.5;
                             double bottomY = layoutY + fitH;
                             fitH = fitW * (img.getHeight() / img.getWidth());
                             layoutX = bottomCenterX - fitW * 0.5;
                             layoutY = bottomY - fitH;
-                        } else if (newOverrideImg == Assets.OBJ_TOOL_SHOVEL_IRON && img.getWidth() > 0 && img.getHeight() > 0) {
-                            double bottomCenterX = layoutX + fitW * 0.5;
-                            double bottomY = layoutY + fitH;
+                        } else if ((newOverrideImg == Assets.OBJ_POST_IRON_HOOK || newOverrideImg == Assets.OBJ_TOOL_HAMMER_RUSTIC || newOverrideImg == Assets.OBJ_TOOL_SHOVEL_IRON)
+                                && img.getWidth() > 0 && img.getHeight() > 0) {
+                            double centerX = layoutX + fitW * 0.5;
+                            double centerY = layoutY + fitH * 0.5;
+                            double toolScale = (newOverrideImg == Assets.OBJ_TOOL_SHOVEL_IRON) ? 0.58 : 0.56;
+                            fitH = fitH * toolScale;
                             fitW = fitH * (img.getWidth() / img.getHeight());
-                            layoutX = bottomCenterX - fitW * 0.5;
-                            layoutY = bottomY - fitH;
+                            layoutX = centerX - fitW * 0.5;
+                            layoutY = centerY - fitH * 0.5;
                         }
 
                         objView.setFitWidth(fitW);
@@ -3195,8 +3389,20 @@ public class InGameController {
                             objView.setUserData(-490.0); // Hồ bơi sát mặt đất, viền gạch nằm dưới nhân vật & ghế
                         } else if (lowerName.equals("pool_lounger")) {
                             objView.setUserData(-460.0); // Ghế tắm nắng nằm dưới lưng nhân vật khi nằm thư giãn
-                        } else if (lowerName.contains("construction") || lowerName.contains("farm_rake") || lowerName.contains("farm_shovel") || lowerName.contains("broken_")) {
-                            objView.setUserData(-500.0); // Ground decals always stay underneath player/trees/buildings
+                        } else if (lowerName.contains("construction") || lowerName.contains("farm_rake") || lowerName.contains("farm_hoe") || lowerName.contains("farm_shovel") || lowerName.contains("broken_")) {
+                            objView.setUserData(-500.0); // Ground decals & farm tools always stay underneath player/trees/buildings
+                        } else if (lowerName.contains("water_trough")) {
+                            objView.setUserData((double)(layoutY + fitH - 20.0)); // Khớp chuẩn chân nhân vật (playerY+68 vs sortY playerY+50) để máng nước không đè lên nhân vật khi đứng trước/bên cạnh
+                        } else if (lowerName.contains("bush") && !lowerName.contains("tree")) {
+                            objView.setUserData((double)(layoutY + fitH - 18.0)); // Bụi cỏ đi xuyên qua: lá che chân khi đi bên trong, nhân vật nổi lên ngay khi bước qua mép dưới
+                        } else if (lowerName.startsWith("mine_ground_")) {
+                            objView.setUserData(-520.0); // Chi tiết nền đá, sỏi, phiến đá rêu quanh cửa hầm luôn nằm sát mặt đất dưới nhân vật & cổng mỏ
+                        } else if (lowerName.equals("mine_decor_mound_low")) {
+                            objView.setUserData((double)(layoutY + fitH - 18.0)); // Cụm đá thấp cạnh sườn hầm xếp lớp 2.5D chuẩn đường chân nhân vật
+                        } else if (lowerName.equals("mine_cart")) {
+                            objView.setUserData((double)(layoutY + fitH * 0.92 - 18.0)); // Xe đẩy quặng: xếp lớp 2.5D chuẩn theo bánh xe & đường chân nhân vật
+                        } else if (lowerName.equals("mine_entrance")) {
+                            objView.setUserData((double)(layoutY + fitH * 0.72)); // Cổng hầm mỏ: nhân vật đi lên đường ray phía trước luôn nổi trên đường ray, đi sau đồi đá sẽ khuất sau đồi
                         } else if (lowerName.contains("garden_bed")) {
                             objView.setUserData(layoutY + fitH); // Khung gỗ trồng 2 quả bí ngô xếp lớp 2.5D chuẩn theo chân đế
                         } else {
@@ -3474,9 +3680,9 @@ public class InGameController {
             luffyBridgeScale = new javafx.scene.transform.Scale(1.0, 1.0, 22.0, 66.0);
             playerCharacter.getTransforms().add(luffyBridgeScale);
             playerCharacter.setManaged(false);
-            if (entityPane != null) entityPane.getChildren().add(playerCharacter);
-        } else if (entityPane != null && !entityPane.getChildren().contains(playerCharacter)) {
-            entityPane.getChildren().add(playerCharacter);
+            moveNodeToPane(playerCharacter, entityPane);
+        } else if (entityPane != null) {
+            moveNodeToPane(playerCharacter, entityPane);
         }
         playerCharacter.setTranslateX(playerX);
         playerCharacter.setTranslateY(playerY);
@@ -3541,9 +3747,9 @@ public class InGameController {
             luffyToolFlip = new javafx.scene.transform.Scale(1.0, 1.0, 22.0, 0.0);
             luffyToolRig.getTransforms().add(luffyToolFlip);
 
-            if (entityPane != null) entityPane.getChildren().add(luffyToolRig);
-        } else if (entityPane != null && !entityPane.getChildren().contains(luffyToolRig)) {
-            entityPane.getChildren().add(luffyToolRig);
+            moveNodeToPane(luffyToolRig, entityPane);
+        } else if (entityPane != null) {
+            moveNodeToPane(luffyToolRig, entityPane);
         }
         // Đồng bộ icon công cụ ngay khi khởi tạo map để nhân vật cầm ngay công cụ đang chọn
         if (playerController != null && playerController.getCurrentTool() != null) {
@@ -3847,7 +4053,7 @@ public class InGameController {
             double clickWx = cell.getX() * Constant.CELL_SIZE + Constant.CELL_SIZE * 0.5;
             double clickWy = cell.getY() * Constant.CELL_SIZE + Constant.CELL_SIZE * 0.5;
             if (mineManager.tryStrikeRock(clickWx, clickWy, playerX + 22.0, playerY + 52.0,
-                    player, particleSystem, this::spawnFloatingText, this::notify)) {
+                    player, particleSystem, this::spawnFloatingText, this::notifyMineResult)) {
                 updateSurvivalHud(animTimeSec);
                 triggerToolAnimation("HOE", -1, -1);
                 rootPane.requestFocus();
@@ -3964,6 +4170,7 @@ public class InGameController {
     private void setupHouseAndCampfireInteractions() {
         houseDoorPoints.clear();
         factoryDoorPoints.clear();
+        mineEntranceDoorPoint = null;
         orchardGateBounds = null;
         orchardInteractBox = null;
         if (orchardWorldSignLabel != null && entityPane != null) {
@@ -4027,9 +4234,12 @@ public class InGameController {
                     facSign.setUserData(oy + oh + 6.0);
                     entityPane.getChildren().add(facSign);
                 }
+            } else if (idLow.equals("mine_entrance")) {
+                // Điểm đứng trên đường ray ngay trước cửa gỗ MINE để bấm [E] vào Hầm Mỏ
+                mineEntranceDoorPoint = new double[] { ox + ow * 0.34, oy + oh * 0.80 };
             } else if (idLow.equals("mine_sign") && entityPane != null) {
                 objView.setVisible(false); // Ẩn sprite cục đá mờ cũ, chỉ giữ bảng tên khu mỏ sắc nét
-                Label mineLbl = new Label("⛏ KHU MỎ ĐÁ & ĐÚC VÒI TƯỚI");
+                Label mineLbl = new Label("⛏ HẦM MỎ KHOÁNG SẢN & ĐÚC VÒI TƯỚI");
                 mineLbl.setMouseTransparent(true);
                 mineLbl.setManaged(false);
                 mineLbl.setStyle(
@@ -4510,6 +4720,7 @@ public class InGameController {
         spawnDailyCampForageItems();
         registerChoppableTrees();
         mineManager.registerMapObjects(sceneryObjects, entityPane);
+        buildMineCaveMap();
         if (orchardUnlocked) {
             applyOrchardUnlockedVisuals();
         }
@@ -5208,14 +5419,20 @@ public class InGameController {
 
     private void updateNearbyInteractPrompt(boolean lockedOnBoat) {
         if (interactPromptLabel == null) return;
-        if (lockedOnBoat || router.hasOverlay() || sleepTransitionRunning) {
+        if (lockedOnBoat || router.hasOverlay() || sleepTransitionRunning || mineTransitionRunning) {
             interactPromptLabel.setVisible(false);
             if (survivalWarningLabel != null) survivalWarningLabel.setVisible(false);
             return;
         }
 
         String promptText = null;
-        if (isSunbathing) {
+        if (inMineMap) {
+            double px = playerX + 22.0;
+            double py = playerY + 52.0;
+            if (Math.hypot(px - mineExitX, py - mineExitY) <= 125.0) {
+                promptText = "[E] Ra khỏi Hầm Mỏ (về Nông Trại)";
+            }
+        } else if (isSunbathing) {
             promptText = "☀ Đang tắm nắng thư giãn... (Bấm phím di chuyển để đứng dậy)";
         } else if (isSitting) {
             promptText = isCampfireExtinguished()
@@ -5290,6 +5507,14 @@ public class InGameController {
                 }
             }
 
+            if (mineEntranceDoorPoint != null) {
+                double d = Math.hypot(px - mineEntranceDoorPoint[0], py - mineEntranceDoorPoint[1]);
+                if (d <= 108.0 && d < bestDist) {
+                    bestDist = d;
+                    promptText = "[E] Vào Hầm Mỏ Khai Khoáng";
+                }
+            }
+
             double[] nearAnvil = findNearestPoint(mineManager.getAnvilPoints(), px, py, 82.0);
             if (nearAnvil != null) {
                 double d = Math.hypot(px - nearAnvil[0], py - nearAnvil[1]);
@@ -5316,7 +5541,7 @@ public class InGameController {
         }
 
         boolean promptShown = false;
-        double promptOffsetY = isSunbathing ? 82.0 : 48.0;
+        double promptOffsetY = isSunbathing ? 68.0 : 48.0;
         if (promptText != null) {
             if (!promptText.equals(interactPromptLabel.getText())) {
                 interactPromptLabel.setText(promptText);
@@ -5383,7 +5608,18 @@ public class InGameController {
             activeCasinoOverlay.requestSafeClose();
             return;
         }
-        if (router.hasOverlay() || sleepTransitionRunning) return;
+        if (router.hasOverlay() || sleepTransitionRunning || mineTransitionRunning) return;
+
+        if (inMineMap) {
+            double mpx = playerX + 22.0;
+            double mpy = playerY + 52.0;
+            if (Math.hypot(mpx - mineExitX, mpy - mineExitY) <= 125.0) {
+                exitMineWithFade();
+            } else {
+                notify("⛏ Hãy đi tới lối ra bên trái Hầm Mỏ rồi bấm [E] để quay về Nông Trại!");
+            }
+            return;
+        }
 
         if (isSunbathing) {
             stopSunbathing();
@@ -5492,6 +5728,14 @@ public class InGameController {
             }
         }
 
+        if (mineEntranceDoorPoint != null) {
+            double d = Math.hypot(px - mineEntranceDoorPoint[0], py - mineEntranceDoorPoint[1]);
+            if (d <= 108.0 && d < bestDist) {
+                bestDist = d;
+                bestAction = 11;
+            }
+        }
+
         double[] nearAnvil = findNearestPoint(mineManager.getAnvilPoints(), px, py, 82.0);
         if (nearAnvil != null) {
             double d = Math.hypot(px - nearAnvil[0], py - nearAnvil[1]);
@@ -5537,6 +5781,8 @@ public class InGameController {
             if (view.mine.MineManager.craftAutoSprinkler(player, this::notify)) {
                 spawnFloatingText("+1 Vòi Tưới Tự Động! (Bấm [V] trên ruộng để đặt)", Color.rgb(125, 211, 252));
             }
+        } else if (bestAction == 11) {
+            enterMineWithFade();
         } else if (bestAction == 3 && boatEntity != null) {
             boatEntity.startBoarding(playerX, playerY);
         } else if (bestAction == 4) {
@@ -5574,10 +5820,10 @@ public class InGameController {
             playerCharacter.setTranslateY(playerY);
         }
         if (luffySpriteView != null && Assets.LUFFY_SUNBATHE != null) {
-            luffySpriteView.setFitWidth(49.0);
-            luffySpriteView.setFitHeight(111.0);
-            luffySpriteView.setX(-2.5);
-            luffySpriteView.setY(-45.0);
+            luffySpriteView.setFitWidth(39.0);
+            luffySpriteView.setFitHeight(88.0);
+            luffySpriteView.setX(3.0);
+            luffySpriteView.setY(-32.0);
             luffySpriteView.setScaleX(1.0);
             luffySpriteView.setImage(Assets.LUFFY_SUNBATHE);
         }
@@ -5808,6 +6054,9 @@ public class InGameController {
         fadeOut.setFromValue(0.0);
         fadeOut.setToValue(1.0);
         fadeOut.setOnFinished(ev -> {
+            if (inMineMap) {
+                applyMineMapState(false);
+            }
             // Đặt nhân vật đứng ngay trước cửa nhà buổi sáng 06:00 rồi gọi logic chuyển ngày chuẩn
             playerX = wakeDoorX - 22.0;
             playerY = wakeDoorY - 46.0;
@@ -6469,6 +6718,379 @@ public class InGameController {
         notify("Không có món ăn/nước ép trong kho! Hãy tới đống lửa hoặc Nhà Máy chế biến.");
     }
 
+    // ======================== BẢN ĐỒ HẦM MỎ KHOÁNG SẢN (MINE CAVE MAP) ========================
+
+    /** Dựng bản đồ hang động Hầm Mỏ riêng biệt (mine_cave_map.png + 8 tảng quặng + 5 ngọn đuốc sáng + vách tường va chạm). */
+    private void buildMineCaveMap() {
+        if (farmGrid == null || !(farmGrid.getParent() instanceof StackPane)) return;
+        StackPane parentStack = (StackPane) farmGrid.getParent();
+
+        if (mineBackdrop != null) {
+            mineBackdrop.widthProperty().unbind();
+            mineBackdrop.heightProperty().unbind();
+            parentStack.getChildren().remove(mineBackdrop);
+        }
+        if (mineWorldGroup != null) parentStack.getChildren().remove(mineWorldGroup);
+        mineCaveRockViews.clear();
+        mineCaveWallColliders.clear();
+        mineTorchGlows.clear();
+
+        // Toàn bộ lớp Hầm Mỏ phải đặt setManaged(false) để KHÔNG làm phình layout của parentStack (StackPane có padding 20px),
+        // tránh vòng lặp giãn khung gây lệch tọa độ bản đồ và đẩy nhân vật ra ngoài map khi mới vào game.
+        mineBackdrop = new javafx.scene.shape.Rectangle();
+        mineBackdrop.setManaged(false);
+        mineBackdrop.setX(0.0);
+        mineBackdrop.setY(0.0);
+        mineBackdrop.setFill(Color.web("#100F15"));
+        mineBackdrop.setMouseTransparent(true);
+        if (rootPane != null) {
+            mineBackdrop.widthProperty().bind(rootPane.widthProperty());
+            mineBackdrop.heightProperty().bind(rootPane.heightProperty());
+        } else {
+            mineBackdrop.widthProperty().bind(parentStack.widthProperty());
+            mineBackdrop.heightProperty().bind(parentStack.heightProperty());
+        }
+        mineBackdrop.setVisible(false);
+
+        mineMapPane = new Pane();
+        mineMapPane.setManaged(false);
+        mineMapPane.setLayoutX(0.0);
+        mineMapPane.setLayoutY(0.0);
+        mineMapPane.resize(MINE_MAP_W, MINE_MAP_H);
+
+        if (Assets.MINE_CAVE_MAP != null) {
+            ImageView bg = new ImageView(Assets.MINE_CAVE_MAP);
+            bg.setManaged(false);
+            bg.setLayoutX(0.0);
+            bg.setLayoutY(0.0);
+            bg.setFitWidth(MINE_MAP_W);
+            bg.setFitHeight(MINE_MAP_H);
+            bg.setSmooth(false);
+            bg.setMouseTransparent(true);
+            mineMapPane.getChildren().add(bg);
+        }
+
+        // Hỗ trợ click chuột trực tiếp vào tảng quặng trong Hầm Mỏ khi đang cầm Cuốc (Hoe)
+        mineMapPane.setOnMouseClicked(ev -> {
+            rootPane.requestFocus();
+            if (!inMineMap || mineTransitionRunning || sleepTransitionRunning || router.hasOverlay()) return;
+            ToolStrategy curTool = (playerController != null) ? playerController.getCurrentTool() : null;
+            if (curTool instanceof Hoe) {
+                if (player != null && player.isExhausted()) {
+                    spawnFloatingText("Quá đói/khát! Hãy ăn uống trước!", Color.rgb(255, 86, 86));
+                    notify("Quá đói/khát! Hãy ăn uống trước!");
+                    return;
+                }
+                if (mineManager.tryStrikeRock(ev.getX(), ev.getY(), playerX + 22.0, playerY + 52.0,
+                        player, particleSystem, this::spawnFloatingText, this::notifyMineResult)) {
+                    updateSurvivalHud(animTimeSec);
+                    triggerToolAnimation("HOE", -1, -1);
+                }
+            }
+        });
+
+        mineEntityPane = new Pane();
+        mineEntityPane.setManaged(false);
+        mineEntityPane.setLayoutX(0.0);
+        mineEntityPane.setLayoutY(0.0);
+        mineEntityPane.resize(MINE_MAP_W, MINE_MAP_H);
+        mineEntityPane.setMouseTransparent(true);
+
+        // 1. Vách đá hang động & các tảng đá trang trí cố định trong mine_cave_map.png (tọa độ chuẩn hóa theo lưới ảnh)
+        double[][] wallNorms = {
+            { 0.000, 0.000, 0.150, 0.575 }, // Vách trên lối vào bên trái
+            { 0.150, 0.000, 0.060, 0.500 }, // Vách xiên + đá tròn bên trái
+            { 0.200, 0.000, 0.085, 0.445 }, // Đá lớn phía trên bên trái
+            { 0.280, 0.000, 0.110, 0.415 }, // Vách đá phía trên trái + đống đá nhỏ
+            { 0.325, 0.360, 0.055, 0.080 }, // Đống đá nhỏ sát vách trái
+            { 0.385, 0.000, 0.135, 0.475 }, // Mũi vách đá nhô xuống ở chính giữa
+            { 0.515, 0.000, 0.090, 0.495 }, // Tảng đá vuông lớn giữa hang
+            { 0.600, 0.000, 0.180, 0.435 }, // Vách đá phía trên phải + đá nhỏ chân vách
+            { 0.770, 0.000, 0.080, 0.495 }, // Tảng đá lớn góc trên phải
+            { 0.840, 0.000, 0.060, 0.470 }, // Vách nối góc trên phải
+            { 0.815, 0.460, 0.080, 0.125 }, // Tảng đá lớn sát vách giữa phải
+            { 0.890, 0.000, 0.110, 0.575 }, // Vách tường phía trên phải
+            { 0.935, 0.000, 0.065, 1.000 }, // Vách tường ngoài cùng bên phải
+            { 0.855, 0.610, 0.070, 0.120 }, // Tảng đá lớn phía dưới phải
+            { 0.000, 0.725, 0.165, 0.275 }, // Bờ đá phía dưới lối vào bên trái
+            { 0.165, 0.790, 0.045, 0.210 }, // Cụm đá góc cua đường ray dưới trái
+            { 0.000, 0.855, 1.000, 0.145 }, // Gờ đá dọc đáy hang dưới đường ray
+            { 0.800, 0.795, 0.070, 0.065 }, // Đá tròn cuối đường ray phải
+            { 0.855, 0.750, 0.145, 0.250 }  // Góc đá dưới cùng bên phải
+        };
+        for (double[] w : wallNorms) {
+            mineCaveWallColliders.add(new javafx.geometry.Rectangle2D(
+                w[0] * MINE_MAP_W, w[1] * MINE_MAP_H, w[2] * MINE_MAP_W, w[3] * MINE_MAP_H
+            ));
+        }
+
+        // 2. Đặt 7 tảng quặng khoáng sản (mine_rock) rải đều thoáng đãng trên sàn hang động
+        javafx.scene.image.Image oreImg = Assets.ORE_ROCK_IMAGE;
+        if (oreImg == null) {
+            try {
+                java.io.InputStream is = getClass().getResourceAsStream("/view/assets/tiled/objects/ore_rock.png");
+                if (is != null) oreImg = new javafx.scene.image.Image(is);
+            } catch (Exception ignored) {}
+        }
+        double[][] oreCenters = {
+            { 0.24, 0.56 },
+            { 0.38, 0.53 },
+            { 0.29, 0.72 },
+            { 0.48, 0.65 },
+            { 0.61, 0.59 },
+            { 0.73, 0.52 },
+            { 0.75, 0.70 }
+        };
+        double rockW = 86.0;
+        double rockH = 74.0;
+        for (int i = 0; i < oreCenters.length; i++) {
+            ImageView rv = new ImageView(oreImg);
+            double rx = oreCenters[i][0] * MINE_MAP_W - rockW * 0.5;
+            double ry = oreCenters[i][1] * MINE_MAP_H - rockH * 0.5;
+            rv.setFitWidth(rockW);
+            rv.setFitHeight(rockH);
+            rv.setLayoutX(rx);
+            rv.setLayoutY(ry);
+            rv.setSmooth(false);
+            rv.setManaged(false);
+            rv.setMouseTransparent(true);
+            rv.setId("mine_rock");
+            rv.setUserData(ry + rockH - 18.0);
+            mineCaveRockViews.add(rv);
+            mineEntityPane.getChildren().add(rv);
+        }
+        mineManager.registerMineCaveRocks(mineCaveRockViews);
+
+        // 3. Ánh sáng ấm bập bùng cho 5 ngọn đuốc gắn tường trong hang
+        double[][] torchPos = {
+            { 0.116, 0.354 },
+            { 0.308, 0.177 },
+            { 0.512, 0.285 },
+            { 0.715, 0.177 },
+            { 0.906, 0.355 }
+        };
+        for (double[] tp : torchPos) {
+            javafx.scene.paint.RadialGradient grad = new javafx.scene.paint.RadialGradient(
+                0, 0, 0.5, 0.5, 0.5, true, javafx.scene.paint.CycleMethod.NO_CYCLE,
+                new javafx.scene.paint.Stop(0.0, Color.rgb(255, 224, 130, 0.45)),
+                new javafx.scene.paint.Stop(0.45, Color.rgb(255, 152, 48, 0.20)),
+                new javafx.scene.paint.Stop(1.0, Color.rgb(255, 110, 20, 0.0))
+            );
+            javafx.scene.shape.Circle glow = new javafx.scene.shape.Circle(0, 0, 68.0);
+            glow.setFill(grad);
+            glow.setBlendMode(javafx.scene.effect.BlendMode.ADD);
+            glow.setManaged(false);
+            glow.setMouseTransparent(true);
+            glow.setLayoutX(tp[0] * MINE_MAP_W);
+            glow.setLayoutY(tp[1] * MINE_MAP_H);
+            glow.setUserData(9900.0);
+            mineTorchGlows.add(glow);
+            mineEntityPane.getChildren().add(glow);
+        }
+
+        // 4. Biển chỉ dẫn lối ra ngay cửa hầm bên trái
+        Label exitSign = new Label("⬅ [E] LỐI RA NÔNG TRẠI");
+        exitSign.setMouseTransparent(true);
+        exitSign.setManaged(false);
+        exitSign.setStyle(
+            "-fx-font-family: 'Consolas', monospace; -fx-font-size: 11px; -fx-font-weight: bold;" +
+            "-fx-text-fill: #FEF08A; -fx-background-color: rgba(15, 23, 42, 0.88);" +
+            "-fx-border-color: #FACC15; -fx-border-width: 1.5px;" +
+            "-fx-padding: 3 9 3 9; -fx-background-radius: 6px; -fx-border-radius: 6px;"
+        );
+        exitSign.setLayoutX(16.0);
+        exitSign.setLayoutY(MINE_MAP_H * 0.43);
+        exitSign.setUserData(9920.0);
+        mineEntityPane.getChildren().add(exitSign);
+        Platform.runLater(() -> {
+            exitSign.applyCss();
+            exitSign.autosize();
+        });
+
+        // Gói toàn bộ bản đồ Hầm Mỏ vào 1 container cố định tỉ lệ (scale khít 100% vào vùng hiển thị trung tâm, không trôi ra ngoài)
+        mineWorldGroup = new Pane(mineMapPane, mineEntityPane);
+        mineWorldGroup.setManaged(false);
+        mineWorldGroup.setLayoutX(0.0);
+        mineWorldGroup.setLayoutY(0.0);
+        mineWorldGroup.resize(MINE_MAP_W, MINE_MAP_H);
+        mineWorldScale = new javafx.scene.transform.Scale(1.0, 1.0, 0.0, 0.0);
+        mineWorldGroup.getTransforms().add(mineWorldScale);
+        mineWorldGroup.setVisible(false);
+
+        // Chèn lớp bản đồ Hầm Mỏ (đều đã setManaged(false)) ngay sau mapPane & entityPane (nằm dưới weatherOverlay & HUD)
+        int insertIdx = Math.min(parentStack.getChildren().size(), 3);
+        parentStack.getChildren().add(insertIdx, mineBackdrop);
+        parentStack.getChildren().add(insertIdx + 1, mineWorldGroup);
+    }
+
+    /** Cố định góc nhìn Hầm Mỏ nằm trọn 100% trong khung chơi trung tâm (trái của thanh bên phải, trên thanh hotbar). */
+    private void updateMineViewportFit() {
+        if (mineWorldGroup == null || mineWorldScale == null) return;
+        double vpW = (mineWorldGroup.getParent() instanceof javafx.scene.layout.Region
+                && ((javafx.scene.layout.Region) mineWorldGroup.getParent()).getWidth() > 100)
+                ? ((javafx.scene.layout.Region) mineWorldGroup.getParent()).getWidth()
+                : Math.max(800.0, (rootPane != null ? rootPane.getWidth() : 1280.0) - 192.0);
+        double vpH = (mineWorldGroup.getParent() instanceof javafx.scene.layout.Region
+                && ((javafx.scene.layout.Region) mineWorldGroup.getParent()).getHeight() > 100)
+                ? ((javafx.scene.layout.Region) mineWorldGroup.getParent()).getHeight()
+                : Math.max(500.0, (rootPane != null ? rootPane.getHeight() : 720.0) - 104.0);
+        double fitScale = Math.min(vpW / MINE_MAP_W, vpH / MINE_MAP_H);
+        mineWorldScale.setX(fitScale);
+        mineWorldScale.setY(fitScale);
+        mineWorldGroup.setTranslateX((vpW - MINE_MAP_W * fitScale) * 0.5);
+        mineWorldGroup.setTranslateY((vpH - MINE_MAP_H * fitScale) * 0.5);
+    }
+
+    /** Bấm [E] trước cổng MINE ngoài nông trại: chuyển cảnh mờ mượt vào bản đồ Hầm Mỏ Khai Khoáng. */
+    private void enterMineWithFade() {
+        if (inMineMap || mineTransitionRunning || sleepTransitionRunning || rootPane == null || router.hasOverlay()) return;
+        if (mineWorldGroup == null || mineMapPane == null || mineEntityPane == null) {
+            buildMineCaveMap();
+        }
+        savedOverworldX = playerX;
+        savedOverworldY = playerY;
+        view.fx.SoundHook.playWoodGateOpen();
+        playMineFadeTransition(
+            "⛏ Đang vào Hầm Mỏ Khai Khoáng...",
+            () -> {
+                applyMineMapState(true);
+                playerX = 0.095 * MINE_MAP_W - 22.0;
+                playerY = 0.640 * MINE_MAP_H - 54.0;
+                facing = "RIGHT";
+                if (playerCharacter != null) {
+                    playerCharacter.setTranslateX(playerX);
+                    playerCharacter.setTranslateY(playerY);
+                }
+            },
+            () -> {
+                spawnFloatingText("⛏ Hầm Mỏ Khai Khoáng", Color.rgb(125, 211, 252));
+                notify("⛏ Đã vào Hầm Mỏ! Chọn Cuốc [2] + bấm [SPACE] hoặc click vào tảng quặng để đào, bấm [E] ở lối ra bên trái để về nông trại.");
+            }
+        );
+    }
+
+    /** Bấm [E] tại cửa hầm bên trái bên trong Hầm Mỏ: chuyển cảnh mờ mượt quay lại Nông Trại ngay trước cổng MINE. */
+    private void exitMineWithFade() {
+        if (!inMineMap || mineTransitionRunning || sleepTransitionRunning || rootPane == null || router.hasOverlay()) return;
+        view.fx.SoundHook.playWoodGateOpen();
+        playMineFadeTransition(
+            "🌾 Quay về Nông Trại...",
+            () -> {
+                applyMineMapState(false);
+                if (savedOverworldX > 0.0 || savedOverworldY > 0.0) {
+                    playerX = savedOverworldX;
+                    playerY = savedOverworldY;
+                } else if (mineEntranceDoorPoint != null) {
+                    playerX = mineEntranceDoorPoint[0] - 22.0;
+                    playerY = mineEntranceDoorPoint[1] - 40.0;
+                }
+                facing = "DOWN";
+                if (playerCharacter != null) {
+                    playerCharacter.setTranslateX(playerX);
+                    playerCharacter.setTranslateY(playerY);
+                }
+            },
+            () -> {
+                triggerAutosave();
+                notify("🌾 Đã rời Hầm Mỏ và quay về Nông Trại!");
+            }
+        );
+    }
+
+    /** Chuyển đổi trạng thái hiển thị & reparent nhân vật/hiệu ứng giữa Nông Trại và Hầm Mỏ. */
+    private void applyMineMapState(boolean enter) {
+        inMineMap = enter;
+        if (mapPane != null) mapPane.setVisible(!enter);
+        if (entityPane != null) entityPane.setVisible(!enter);
+        if (weatherOverlay != null) weatherOverlay.setVisible(!enter);
+        if (weatherTintRect != null) weatherTintRect.setVisible(!enter);
+        if (timeOverlayRect != null) timeOverlayRect.setVisible(!enter);
+        if (facingHighlight != null && enter) facingHighlight.setVisible(false);
+
+        if (mineBackdrop != null) mineBackdrop.setVisible(enter);
+        if (mineWorldGroup != null) {
+            mineWorldGroup.setVisible(enter);
+            if (enter) {
+                updateMineViewportFit();
+            }
+        }
+
+        Pane targetPane = enter ? mineEntityPane : entityPane;
+        if (targetPane != null) {
+            moveNodeToPane(playerCharacter, targetPane);
+            moveNodeToPane(luffyToolRig, targetPane);
+            moveNodeToPane(interactPromptLabel, targetPane);
+            moveNodeToPane(survivalWarningLabel, targetPane);
+            if (particleSystem != null) {
+                particleSystem.attachTo(targetPane);
+            }
+        }
+        if (interactPromptLabel != null) {
+            interactPromptLabel.setVisible(false);
+        }
+    }
+
+    private void moveNodeToPane(javafx.scene.Node node, Pane targetPane) {
+        if (node == null || targetPane == null) return;
+        if (node.getParent() instanceof Pane && node.getParent() != targetPane) {
+            ((Pane) node.getParent()).getChildren().remove(node);
+        }
+        if (!targetPane.getChildren().contains(node)) {
+            targetPane.getChildren().add(node);
+        }
+    }
+
+    /** Hiệu ứng màn đen mờ nhanh (0.25s vào + 0.10s giữ + 0.25s ra) khi chuyển bản đồ vào/ra Hầm Mỏ. */
+    private void playMineFadeTransition(String caption, Runnable onBlackout, Runnable onDone) {
+        if (rootPane == null) return;
+        mineTransitionRunning = true;
+        activeKeys.clear();
+        if (interactPromptLabel != null) interactPromptLabel.setVisible(false);
+
+        javafx.scene.layout.StackPane curtain = new javafx.scene.layout.StackPane();
+        curtain.setManaged(false);
+        curtain.setLayoutX(0);
+        curtain.setLayoutY(0);
+        Runnable fitCurtain = () -> curtain.resize(rootPane.getWidth(), rootPane.getHeight());
+        javafx.beans.value.ChangeListener<Number> szListener = (obs, o, n) -> fitCurtain.run();
+        rootPane.widthProperty().addListener(szListener);
+        rootPane.heightProperty().addListener(szListener);
+        fitCurtain.run();
+        curtain.setStyle("-fx-background-color: rgb(8, 8, 14);");
+        curtain.setOpacity(0.0);
+
+        Label msg = new Label(caption);
+        msg.setStyle(
+            "-fx-font-family: 'Consolas', 'Courier New', monospace;" +
+            "-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #FEF08A;"
+        );
+        curtain.getChildren().add(msg);
+        rootPane.getChildren().add(curtain);
+        curtain.toFront();
+
+        javafx.animation.FadeTransition fadeOut = new javafx.animation.FadeTransition(javafx.util.Duration.millis(250), curtain);
+        fadeOut.setFromValue(0.0);
+        fadeOut.setToValue(1.0);
+        fadeOut.setOnFinished(ev -> {
+            if (onBlackout != null) onBlackout.run();
+            javafx.animation.PauseTransition hold = new javafx.animation.PauseTransition(javafx.util.Duration.millis(110));
+            javafx.animation.FadeTransition fadeIn = new javafx.animation.FadeTransition(javafx.util.Duration.millis(250), curtain);
+            fadeIn.setFromValue(1.0);
+            fadeIn.setToValue(0.0);
+            fadeIn.setOnFinished(done -> {
+                rootPane.widthProperty().removeListener(szListener);
+                rootPane.heightProperty().removeListener(szListener);
+                rootPane.getChildren().remove(curtain);
+                mineTransitionRunning = false;
+                activeKeys.clear();
+                if (onDone != null) onDone.run();
+                Platform.runLater(rootPane::requestFocus);
+            });
+            new javafx.animation.SequentialTransition(hold, fadeIn).play();
+        });
+        fadeOut.play();
+    }
+
     // ======================== NHÀ MÁY, LỄ HỘI 7 NGÀY, TẶNG QUÀ NPC & MỞ KHÓA VƯỜN CÂY ĂN QUẢ ========================
 
     /** Chuyển cảnh mượt FadeTransition 0.3s vào giao diện riêng FactoryView (1280x720). */
@@ -6822,7 +7444,8 @@ public class InGameController {
 
     /** Hiển thị dòng chữ nổi bay nhẹ lên trên đầu nhân vật rồi mờ dần. */
     private void spawnFloatingText(String text, Color color) {
-        if (entityPane == null) return;
+        Pane activePane = (inMineMap && mineEntityPane != null) ? mineEntityPane : entityPane;
+        if (activePane == null) return;
         Label lbl = new Label(text);
         String hex = String.format("#%02X%02X%02X",
                 (int) Math.round(color.getRed() * 255),
@@ -6838,11 +7461,12 @@ public class InGameController {
         lbl.setMouseTransparent(true);
         lbl.setManaged(false);
         lbl.setUserData(9998.0);
+        activePane.getChildren().add(lbl);
+        lbl.applyCss();
         lbl.autosize();
-        double estW = Math.max(120.0, text.length() * 8.0);
-        lbl.setLayoutX(playerX + 22.0 - estW * 0.5);
+        double actualW = lbl.getWidth() > 10 ? lbl.getWidth() : Math.max(120.0, text.length() * 8.0);
+        lbl.setLayoutX(playerX + 22.0 - actualW * 0.5);
         lbl.setLayoutY(playerY - 26.0);
-        entityPane.getChildren().add(lbl);
 
         javafx.animation.TranslateTransition move = new javafx.animation.TranslateTransition(javafx.util.Duration.seconds(1.25), lbl);
         move.setByY(-42.0);
@@ -6850,7 +7474,7 @@ public class InGameController {
         fade.setFromValue(1.0);
         fade.setToValue(0.0);
         javafx.animation.ParallelTransition anim = new javafx.animation.ParallelTransition(move, fade);
-        anim.setOnFinished(e -> entityPane.getChildren().remove(lbl));
+        anim.setOnFinished(e -> activePane.getChildren().remove(lbl));
         anim.play();
     }
 
@@ -7197,7 +7821,8 @@ public class InGameController {
                 targetWeatherTint = Color.rgb(58, 108, 168, 0.10);
                 break;
             case DROUGHT:
-                targetWeatherTint = Color.rgb(255, 244, 198, 0.05);
+                // Trời hạn hán: phủ sắc cam ấm nhẹ đặc trưng nắng gắt, dịu mắt và vẫn giữ rõ chữ HUD
+                targetWeatherTint = Color.rgb(255, 136, 42, 0.18);
                 break;
             case SUNNY:
             default:
@@ -7873,7 +8498,7 @@ void style() {
             double waterX = div2Right + 50.0;
             double waterY = minY + 106.0;
             double waterH = propScaledHeight(Assets.PROP_WATER_TROUGH, 84.0, 62.0);
-            animalPropViews.add(createFixedAnimalPropView(Assets.PROP_WATER_TROUGH, 84.0, waterX, waterY, waterY + waterH, "prop_water_trough"));
+            animalPropViews.add(createFixedAnimalPropView(Assets.PROP_WATER_TROUGH, 84.0, waterX, waterY, waterY + waterH - 20.0, "prop_water_trough"));
         }
         if (Assets.PROP_HAY_BALE != null) {
             double hayX = div2Right + 20.0;
@@ -8145,7 +8770,15 @@ void style() {
     private Label toastLabel;
     private javafx.animation.SequentialTransition toastAnim;
 
+    private void notifyMineResult(String msg) {
+        notify(msg);
+    }
+
     private void showToast(String msg) {
+        showToast(msg, 6.0);
+    }
+
+    private void showToast(String msg, double holdSeconds) {
         notify(msg);
         javafx.scene.layout.Pane hud = ensureHudOverlayPane();
         if (hud == null) return;
@@ -8168,8 +8801,8 @@ void style() {
         toastLabel.toFront();
         toastLabel.setOpacity(1);
         if (toastAnim != null) toastAnim.stop();
-        javafx.animation.PauseTransition hold = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(6));
-        javafx.animation.FadeTransition fade = new javafx.animation.FadeTransition(javafx.util.Duration.seconds(1.5), toastLabel);
+        javafx.animation.PauseTransition hold = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(holdSeconds));
+        javafx.animation.FadeTransition fade = new javafx.animation.FadeTransition(javafx.util.Duration.seconds(1.0), toastLabel);
         fade.setFromValue(1); fade.setToValue(0);
         toastAnim = new javafx.animation.SequentialTransition(hold, fade);
         toastAnim.play();

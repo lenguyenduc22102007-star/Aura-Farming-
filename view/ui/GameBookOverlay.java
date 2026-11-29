@@ -112,10 +112,11 @@ public class GameBookOverlay extends StackPane {
         setAlignment(Pos.CENTER);
         setFocusTraversable(true);
 
-        // Khung Cuốn Sổ Gỗ / Giấy Ấm Áp chuẩn 920x580 căn giữa màn hình 1280x720
+        // Khung Cuốn Sổ Gỗ / Giấy Ấm Áp chuẩn 920x580 căn giữa màn hình 1280x720 (khóa cứng min/pref/max để mọi Tab có đúng 1 kích thước hiển thị)
         BorderPane bookFrame = new BorderPane();
-        bookFrame.setMaxSize(920, 580);
+        bookFrame.setMinSize(920, 580);
         bookFrame.setPrefSize(920, 580);
+        bookFrame.setMaxSize(920, 580);
         bookFrame.setPadding(new Insets(14, 18, 14, 18));
         bookFrame.setStyle(
             "-fx-background-color: linear-gradient(to bottom, #7E4E2B 0%, #5B351A 100%);" +
@@ -131,6 +132,7 @@ public class GameBookOverlay extends StackPane {
         bookFrame.setTop(topTabsRow);
 
         // ======= TRANG GIẤY NỘI DUNG Ở GIỮA =======
+        contentHolder.setMinSize(0, 0);
         contentHolder.setPadding(new Insets(12, 14, 12, 14));
         contentHolder.setStyle(
             "-fx-background-color: linear-gradient(to bottom, #FBF2DC 0%, #F2E2BD 100%);" +
@@ -143,7 +145,8 @@ public class GameBookOverlay extends StackPane {
         bookFrame.setCenter(contentHolder);
 
         // ======= THANH TRẠNG THÁI DƯỚI CÙNG =======
-        lockNoEllipsis(statusBannerLabel);
+        statusBannerLabel.setMaxWidth(876);
+        statusBannerLabel.setTextOverrun(OverrunStyle.ELLIPSIS);
         statusBannerLabel.setStyle(
             "-fx-font-family: " + FONT_MONO + ";" +
             "-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #FFEBC2;"
@@ -334,11 +337,14 @@ public class GameBookOverlay extends StackPane {
 
     private VBox buildStorageTab() {
         String hotTip = (marketManager != null) ? ("  •  " + marketManager.getMorningBannerText()) : "";
-        Label header = sectionTitle("📦 KHO ĐỒ NÔNG TRẠI" + hotTip);
+        Label header = new Label("📦 KHO ĐỒ NÔNG TRẠI" + hotTip);
+        header.setWrapText(true);
+        header.setMaxWidth(836);
+        header.setStyle("-fx-font-family: " + FONT_MONO + "; -fx-font-size: 13.5px; -fx-font-weight: bold; -fx-text-fill: #5A2D0C;");
 
-        Button sellAllBtn = createWoodActionBtn("💰 Bán hết Nông sản/Cá/Đồ ăn", "#E59819", "#B56E08");
-        Button craftSprinklerBtn = createWoodActionBtn("⚙ Đúc Vòi Tưới (2 Sắt + 1 Vàng)", "#2563EB", "#1D4ED8");
-        Button convertCropsBtn = createWoodActionBtn("🌾 Đổi Nông sản -> Thức ăn thú", "#4A934A", "#2F6B31");
+        Button sellAllBtn = createCompactActionBtn("💰 Bán hết Nông sản/Cá/Đồ ăn", "#E59819", "#B56E08");
+        Button craftSprinklerBtn = createCompactActionBtn("⚙ Đúc Vòi Tưới (2 Sắt + 1 Vàng)", "#2563EB", "#1D4ED8");
+        Button convertCropsBtn = createCompactActionBtn("🌾 Đổi Nông sản -> Thức ăn thú", "#4A934A", "#2F6B31");
 
         craftSprinklerBtn.setOnAction(e -> {
             view.mine.MineManager.craftAutoSprinkler(player, this::setStatus);
@@ -403,10 +409,12 @@ public class GameBookOverlay extends StackPane {
             selectTab(TAB_STORAGE);
         });
 
-        Region topSpacer = new Region();
-        HBox.setHgrow(topSpacer, Priority.ALWAYS);
-        HBox topRow = new HBox(8, header, topSpacer, craftSprinklerBtn, convertCropsBtn, sellAllBtn);
-        topRow.setAlignment(Pos.CENTER_LEFT);
+        FlowPane actionRow = new FlowPane(8, 6);
+        actionRow.setPrefWrapLength(836);
+        actionRow.setAlignment(Pos.CENTER_LEFT);
+        actionRow.getChildren().addAll(craftSprinklerBtn, convertCropsBtn, sellAllBtn);
+
+        VBox topSection = new VBox(6, header, actionRow);
 
         // Phân loại toàn bộ vật phẩm đang có trong kho thành 5 nhóm rõ ràng
         List<StorageEntry> cropsList = new ArrayList<>();
@@ -433,8 +441,9 @@ public class GameBookOverlay extends StackPane {
             }
         }
 
-        // Thanh lọc nhanh theo từng nhóm vật phẩm
-        HBox catBar = new HBox(7);
+        // Thanh lọc nhanh theo từng nhóm vật phẩm (gọn trong khung 920px giống Tab Cửa Hàng)
+        FlowPane catBar = new FlowPane(6, 5);
+        catBar.setPrefWrapLength(836);
         catBar.setAlignment(Pos.CENTER_LEFT);
         String[] catLabels = {
             "📋 Tất cả (" + totalKinds + ")",
@@ -451,8 +460,8 @@ public class GameBookOverlay extends StackPane {
             cBtn.setFocusTraversable(false);
             lockNoEllipsis(cBtn);
             cBtn.setStyle(
-                "-fx-font-family: " + FONT_MONO + "; -fx-font-size: 11.5px; -fx-font-weight: bold;" +
-                "-fx-padding: 4 10 4 10;" +
+                "-fx-font-family: " + FONT_MONO + "; -fx-font-size: 11px; -fx-font-weight: bold;" +
+                "-fx-padding: 4 8 4 8;" +
                 "-fx-text-fill: " + (sel ? "#FFFDF7;" : "#4A270D;") +
                 "-fx-background-color: " + (sel
                         ? "linear-gradient(to bottom, #3A8E42, #25642B);"
@@ -520,7 +529,7 @@ public class GameBookOverlay extends StackPane {
 
         ScrollPane scroll = wrapScroll(sectionsContainer);
         VBox.setVgrow(scroll, Priority.ALWAYS);
-        return new VBox(8, topRow, catBar, scroll);
+        return new VBox(8, topSection, catBar, scroll);
     }
 
     private VBox buildStorageCategorySection(String titleText,
@@ -538,19 +547,18 @@ public class GameBookOverlay extends StackPane {
         }
 
         Label secTitle = new Label(titleText + " (" + entries.size() + " loại • " + totalQty + " món)");
-        lockNoEllipsis(secTitle);
+        secTitle.setWrapText(true);
         secTitle.setStyle("-fx-font-family: " + FONT_MONO + "; -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: " + accentHex + ";");
 
         Label secSub = new Label(subtitleText);
-        lockNoEllipsis(secSub);
+        secSub.setWrapText(true);
         secSub.setStyle("-fx-font-family: " + FONT_MONO + "; -fx-font-size: 10.5px; -fx-text-fill: #6D4626;");
 
         VBox titleCol = new VBox(2, secTitle, secSub);
+        titleCol.setMinWidth(0);
+        HBox.setHgrow(titleCol, Priority.ALWAYS);
 
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
-        HBox secHeader = new HBox(10, titleCol, spacer);
+        HBox secHeader = new HBox(10, titleCol);
         secHeader.setAlignment(Pos.CENTER_LEFT);
         secHeader.setPadding(new Insets(6, 10, 6, 10));
         secHeader.setStyle(
@@ -586,18 +594,15 @@ public class GameBookOverlay extends StackPane {
             secHeader.getChildren().add(sellGroupBtn);
         }
 
-        // Lưới 2 cột đều nhau giúp toàn bộ thẻ vật phẩm thẳng hàng gọn gàng
-        GridPane grid = new GridPane();
-        grid.setHgap(10);
-        grid.setVgap(8);
-        for (int i = 0; i < entries.size(); i++) {
-            StorageEntry en = entries.get(i);
-            HBox card = createStorageItemCard(en.item, en.qty);
-            grid.add(card, i % 2, i / 2);
+        // Lưới 2 cột đồng bộ kích thước với Tab Cửa Hàng (card 374px) để luôn nằm gọn trong khung 920px
+        FlowPane grid = new FlowPane(12, 8);
+        grid.setPrefWrapLength(765);
+        for (StorageEntry en : entries) {
+            grid.getChildren().add(createStorageItemCard(en.item, en.qty));
         }
 
         VBox box = new VBox(8, secHeader, grid);
-        box.setPadding(new Insets(8, 10, 10, 10));
+        box.setPadding(new Insets(10, 12, 12, 12));
         box.setStyle(
             "-fx-background-color: rgba(255, 250, 238, 0.72);" +
             "-fx-border-color: #D5B486; -fx-border-width: 1.4px;" +
@@ -622,15 +627,18 @@ public class GameBookOverlay extends StackPane {
         int unitPrice = (marketManager != null) ? marketManager.getSellUnitPrice(item) : item.getPrice();
 
         Label name = new Label(item.getName() + "  ×" + qty + (isHot ? "  🔥 +50% HOT" : ""));
-        lockNoEllipsis(name);
+        name.setWrapText(true);
+        name.setMaxWidth(306);
         name.setStyle("-fx-font-family: " + FONT_MONO + "; -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: "
                 + (isHot ? "#C2271A;" : "#3A1F0A;"));
 
         Label sub = new Label("Giá bán: $" + unitPrice + "/món" + (isHot ? " (Gốc $" + item.getPrice() + ")" : "") + "  •  Tổng: $" + (unitPrice * qty));
-        lockNoEllipsis(sub);
-        sub.setStyle("-fx-font-family: " + FONT_MONO + "; -fx-font-size: 11.5px; -fx-text-fill: " + (isHot ? "#B45309;" : "#6D4626;"));
+        sub.setWrapText(true);
+        sub.setMaxWidth(306);
+        sub.setStyle("-fx-font-family: " + FONT_MONO + "; -fx-font-size: 11px; -fx-text-fill: " + (isHot ? "#B45309;" : "#6D4626;"));
 
-        HBox btnRow = new HBox(6);
+        FlowPane btnRow = new FlowPane(5, 4);
+        btnRow.setPrefWrapLength(306);
         btnRow.setAlignment(Pos.CENTER_LEFT);
 
         boolean canSell = isSellableProduce(item) || item instanceof AnimalFeedItem;
@@ -725,11 +733,11 @@ public class GameBookOverlay extends StackPane {
         }
 
         VBox info = new VBox(4, name, sub, btnRow);
-        HBox card = new HBox(12, icon, info);
+        HBox card = new HBox(10, icon, info);
         card.setAlignment(Pos.CENTER_LEFT);
-        card.setMinWidth(396);
-        card.setPrefWidth(396);
-        card.setMaxWidth(396);
+        card.setMinWidth(374);
+        card.setPrefWidth(374);
+        card.setMaxWidth(374);
         card.setPadding(new Insets(9, 10, 9, 10));
         card.setStyle(isHot
             ? "-fx-background-color: #FFF7E6; -fx-border-color: #EA580C; -fx-border-width: 2px; -fx-background-radius: 10px; -fx-border-radius: 10px;"
@@ -1288,10 +1296,25 @@ public class GameBookOverlay extends StackPane {
 
     private static ScrollPane wrapScroll(javafx.scene.Node content) {
         ScrollPane sp = new ScrollPane(content);
+        sp.setMinSize(0, 0);
         sp.setFitToWidth(true);
         sp.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         sp.setStyle("-fx-background: transparent; -fx-background-color: transparent; -fx-border-color: transparent;");
         return sp;
+    }
+
+    private static Button createCompactActionBtn(String text, String topHex, String botHex) {
+        Button b = new Button(text);
+        b.setFocusTraversable(false);
+        lockNoEllipsis(b);
+        b.setStyle(
+            "-fx-font-family: " + FONT_MONO + "; -fx-font-size: 11.5px; -fx-font-weight: bold; -fx-text-fill: #FFFDF7;" +
+            "-fx-padding: 5 11 5 11;" +
+            "-fx-background-color: linear-gradient(to bottom, " + topHex + ", " + botHex + ");" +
+            "-fx-border-color: rgba(58,28,8,0.65); -fx-border-width: 1.6px;" +
+            "-fx-background-radius: 8px; -fx-border-radius: 8px; -fx-cursor: hand;"
+        );
+        return b;
     }
 
     private static Button createWoodActionBtn(String text, String topHex, String botHex) {

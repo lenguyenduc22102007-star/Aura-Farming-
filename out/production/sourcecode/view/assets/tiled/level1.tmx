@@ -2312,13 +2312,29 @@
   <object id="13401" name="fence_orchard_perm_v" gid="43" x="648" y="2070" width="20" height="72" />
   <object id="1341" name="mine_anvil" gid="118" x="986" y="1886" width="56" height="48" />
   <object id="1342" name="mine_sign" gid="58" x="942" y="1882" width="34" height="42" />
-  <object id="1343" name="mine_rock" gid="117" x="1072" y="1916" width="62" height="54" />
-  <object id="1344" name="mine_rock" gid="117" x="1166" y="1906" width="62" height="54" />
-  <object id="1345" name="mine_rock" gid="117" x="1264" y="1920" width="62" height="54" />
-  <object id="1346" name="mine_rock" gid="117" x="1036" y="1998" width="62" height="54" />
-  <object id="1347" name="mine_rock" gid="117" x="1134" y="2012" width="62" height="54" />
-  <object id="1348" name="mine_rock" gid="117" x="1232" y="2002" width="62" height="54" />
-  <object id="1349" name="mine_rock" gid="117" x="1318" y="1966" width="62" height="54" />
+  <object id="1344" name="mine_ground_cracked_dark" gid="99" x="1072" y="1986" width="112" height="66" />
+  <object id="1345" name="mine_ground_cracked_dark" gid="99" x="1254" y="2024" width="114" height="68" />
+  <object id="1346" name="mine_ground_slab_pebbles" gid="99" x="1018" y="2006" width="108" height="62" />
+  <object id="1347" name="mine_ground_slab_wide" gid="99" x="1192" y="2046" width="98" height="56" />
+  <object id="1349" name="mine_ground_flags_2" gid="99" x="1090" y="2054" width="64" height="40" />
+  <object id="13491" name="mine_ground_flags_3" gid="99" x="992" y="2048" width="68" height="46" />
+  <object id="13492" name="mine_ground_flags_4" gid="99" x="1302" y="1926" width="68" height="42" />
+  <object id="13493" name="mine_ground_pebbles" gid="99" x="1038" y="2042" width="66" height="42" />
+  <object id="13494" name="mine_ground_pebbles" gid="99" x="1140" y="2042" width="64" height="40" />
+  <object id="13495" name="mine_ground_pebbles" gid="99" x="1320" y="2014" width="62" height="40" />
+  <object id="13497" name="mine_ground_scatter" gid="99" x="854" y="1912" width="46" height="28" />
+  <object id="13498" name="mine_ground_flags_2" gid="99" x="904" y="2004" width="52" height="32" />
+  <object id="13499" name="mine_ground_scatter" gid="99" x="880" y="2024" width="44" height="26" />
+  <object id="13500" name="mine_ground_scatter" gid="99" x="898" y="2066" width="50" height="30" />
+  <object id="13501" name="mine_ground_flags_3" gid="99" x="964" y="1972" width="58" height="36" />
+  <object id="13502" name="mine_ground_scatter" gid="99" x="956" y="2022" width="52" height="30" />
+  <object id="13503" name="mine_ground_scatter" gid="99" x="1074" y="1892" width="52" height="30" />
+  <object id="13504" name="mine_ground_flags_2" gid="99" x="1270" y="1882" width="48" height="30" />
+  <object id="13505" name="mine_ground_scatter" gid="99" x="1392" y="1966" width="54" height="34" />
+  <object id="13506" name="mine_ground_flags_3" gid="99" x="1402" y="1980" width="48" height="30" />
+  <object id="1343" name="mine_entrance" gid="134" x="1084" y="2016" width="250" height="162" />
+  <object id="13507" name="mine_cart" gid="135" x="1332" y="2066" width="54" height="56" />
+  <object id="13496" name="mine_decor_mound_low" gid="99" x="1326" y="1982" width="62" height="46" />
   <object id="1350" name="farm_gate_side" gid="130" x="562" y="804" width="50" height="186" />
   <object id="1351" name="lantern_post_road" gid="85" x="652" y="856" width="48" height="72" />
   <object id="1352" name="lantern_post_road" gid="85" x="652" y="1018" width="48" height="72" />

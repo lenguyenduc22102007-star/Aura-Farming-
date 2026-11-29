@@ -85,6 +85,18 @@ public class MineManager {
         rebuildAllSprinklerVisuals(entityPane);
     }
 
+    /** Đăng ký các tảng đá quặng bên trong bản đồ hang động Hầm Mỏ riêng biệt. */
+    public void registerMineCaveRocks(List<ImageView> caveRocks) {
+        rocks.removeIf(r -> r.key != null && r.key.startsWith("cave_mine_rock_"));
+        if (caveRocks == null) return;
+        for (int i = 0; i < caveRocks.size(); i++) {
+            ImageView iv = caveRocks.get(i);
+            double cx = iv.getLayoutX() + iv.getFitWidth() * 0.5;
+            double cy = iv.getLayoutY() + iv.getFitHeight() * 0.65;
+            rocks.add(new RockNode("cave_mine_rock_" + i, iv, cx, cy));
+        }
+    }
+
     public List<RockNode> getRocks() {
         return rocks;
     }
@@ -141,33 +153,28 @@ public class MineManager {
             rock.broken = true;
             rock.view.setVisible(false);
             OreItem drop1 = rollRandomOre();
-            int qty = (rng.nextInt(100) < 35) ? 2 : 1;
+            int qty = 1;
             if (player != null) {
                 player.getInventory().addItem(drop1, qty);
             }
             SoundHook.playPickup();
+            String obtainMsg = "Nhận được " + qty + " " + drop1.getName();
             if (floatingTextCb != null) {
-                floatingTextCb.accept("+" + qty + " " + drop1.getName() + "!", Color.rgb(255, 226, 92));
+                floatingTextCb.accept("⛏ " + obtainMsg + "!", Color.rgb(255, 226, 92));
             }
             if (notifyCb != null) {
-                notifyCb.accept("⛏ Đập vỡ tảng quặng! Thu được +" + qty + "× " + drop1.getName() + " (Bán $" + drop1.getPrice() + "/viên)!");
+                notifyCb.accept("⛏ " + obtainMsg + "!");
             }
         } else {
             SoundHook.playWoodGateOpen();
-            if (floatingTextCb != null) {
-                floatingTextCb.accept("⛏ Đập quặng (" + rock.hp + "/3 HP)", Color.rgb(255, 198, 112));
-            }
-            if (notifyCb != null) {
-                notifyCb.accept("⛏ Đang khai khoáng... (Độ bền tảng đá còn " + rock.hp + "/3 | -2 Đói, -2 Khát)");
-            }
         }
         return true;
     }
 
     private OreItem rollRandomOre() {
         int roll = rng.nextInt(100);
-        if (roll < 36) return OreItem.copper();   // 36% Quặng Đồng ($35)
-        if (roll < 70) return OreItem.iron();     // 34% Quặng Sắt ($65)
+        if (roll < 40) return OreItem.copper();   // 40% Quặng Đồng ($35)
+        if (roll < 70) return OreItem.iron();     // 30% Quặng Sắt ($65)
         if (roll < 90) return OreItem.gold();     // 20% Quặng Vàng ($120)
         return OreItem.gemstone();                // 10% Đá Quý ($240)
     }

@@ -71,7 +71,11 @@ public class ParticleSystem {
     }
 
     public void attachTo(Pane entityPane) {
-        if (entityPane != null && !entityPane.getChildren().contains(layer)) {
+        if (entityPane == null) return;
+        if (layer.getParent() instanceof Pane && layer.getParent() != entityPane) {
+            ((Pane) layer.getParent()).getChildren().remove(layer);
+        }
+        if (!entityPane.getChildren().contains(layer)) {
             entityPane.getChildren().add(layer);
         }
     }

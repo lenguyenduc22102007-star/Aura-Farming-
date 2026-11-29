@@ -137,6 +137,20 @@ public class Assets {
     public static Image OBJ_FALLEN_LOG_HORIZONTAL;
     public static Image OBJ_CAMPFIRE_PIT_UNLIT;
     public static Image OBJ_SIGNPOST_WOOD_LEFT;
+    public static Image MINE_ENTRANCE;
+    public static Image MINE_CAVE_MAP;
+    public static Image ORE_ROCK_IMAGE;
+    public static Image MINE_STONE_SLAB_WIDE;
+    public static Image MINE_STONE_SLAB_PEBBLES;
+    public static Image MINE_STONE_FLAGS_1;
+    public static Image MINE_STONE_FLAGS_2;
+    public static Image MINE_STONE_FLAGS_3;
+    public static Image MINE_STONE_FLAGS_4;
+    public static Image MINE_STONE_PEBBLES;
+    public static Image MINE_STONE_CRACKED_DARK;
+    public static Image MINE_STONE_MOUND_LOW;
+    public static Image MINE_STONE_SCATTER;
+    public static Image MINE_CART;
 
     // ANIMAL SPRITES
     public static Image PIG_SPRITE;
@@ -391,7 +405,7 @@ public class Assets {
         NPC_USOPP_WALK   = loadNpcFrames("usopp", "walk", 4, NPC_USOPP);
 
         // PLAYER ACTION & RUN FRAMES (Cuốc đứng/bổ 4 frame, chạy cầm cuốc 4 frame, tưới 3 frame, chạy cầm bình 4 frame; smooth = false)
-        LUFFY_SUNBATHE = safeLoadPixelImage("/view/assets/player/luffy_sunbathe.png", 49, 111);
+        LUFFY_SUNBATHE = safeLoadPixelImage("/view/assets/player/luffy_sunbathe.png", 39, 88);
         LUFFY_HOE_FRAMES = new Image[4];
         LUFFY_HOE_RUN_FRAMES = new Image[4];
         LUFFY_AXE_FRAMES = new Image[4];
@@ -460,7 +474,7 @@ public class Assets {
         Image[] woodPair          = loadSplitPairStripWhiteBg("/view/assets/objects_new/wood_blocks_pair.png");
         OBJ_WOOD_BLOCK_1          = (woodPair != null && woodPair.length > 0) ? woodPair[0] : null;
         OBJ_WOOD_BLOCK_2          = (woodPair != null && woodPair.length > 1) ? woodPair[1] : null;
-        OBJ_POST_IRON_HOOK        = loadSpriteStripWhiteBg("/view/assets/objects_new/post_iron_hook.png",        0.72);
+        OBJ_POST_IRON_HOOK        = loadSpriteStripWhiteBg("/view/assets/objects_new/post_iron_hook.png",        0.0);
         OBJ_WOOD_PLANK_ANGLED     = loadSpriteStripWhiteBg("/view/assets/objects_new/wood_plank_angled.png",     0.0);
         OBJ_WATER_TROUGH_WOOD     = loadSpriteStripWhiteBg("/view/assets/objects_new/water_trough_wood.png",     0.0);
         OBJ_TOOL_HAMMER_RUSTIC    = loadSpriteStripWhiteBg("/view/assets/objects_new/tool_hammer_rustic.png",    0.0);
@@ -471,6 +485,20 @@ public class Assets {
         OBJ_FALLEN_LOG_HORIZONTAL = loadSpriteStripWhiteBg("/view/assets/objects_new/fallen_log_horizontal.png", 0.0);
         OBJ_CAMPFIRE_PIT_UNLIT    = loadSpriteStripWhiteBg("/view/assets/objects_new/campfire_pit_unlit.png",    0.0);
         OBJ_SIGNPOST_WOOD_LEFT    = loadSpriteStripWhiteBg("/view/assets/objects_new/signpost_wood_left.png",    0.72);
+        MINE_ENTRANCE             = safeLoadPixelImage("/view/assets/objects_new/mine_entrance.png", 0, 0);
+        MINE_CAVE_MAP             = safeLoadPixelImage("/view/assets/mine_cave_map.png", 0, 0);
+        ORE_ROCK_IMAGE            = safeLoadPixelImage("/view/assets/tiled/objects/ore_rock.png", 0, 0);
+        MINE_STONE_SLAB_WIDE      = safeLoadPixelImage("/view/assets/objects_new/mine_stone_slab_wide.png", 0, 0);
+        MINE_STONE_SLAB_PEBBLES   = safeLoadPixelImage("/view/assets/objects_new/mine_stone_slab_pebbles.png", 0, 0);
+        MINE_STONE_FLAGS_1        = safeLoadPixelImage("/view/assets/objects_new/mine_stone_flags_1.png", 0, 0);
+        MINE_STONE_FLAGS_2        = safeLoadPixelImage("/view/assets/objects_new/mine_stone_flags_2.png", 0, 0);
+        MINE_STONE_FLAGS_3        = safeLoadPixelImage("/view/assets/objects_new/mine_stone_flags_3.png", 0, 0);
+        MINE_STONE_FLAGS_4        = safeLoadPixelImage("/view/assets/objects_new/mine_stone_flags_4.png", 0, 0);
+        MINE_STONE_PEBBLES        = safeLoadPixelImage("/view/assets/objects_new/mine_stone_pebbles.png", 0, 0);
+        MINE_STONE_CRACKED_DARK   = safeLoadPixelImage("/view/assets/objects_new/mine_stone_cracked_dark.png", 0, 0);
+        MINE_STONE_MOUND_LOW      = safeLoadPixelImage("/view/assets/objects_new/mine_stone_mound_low.png", 0, 0);
+        MINE_STONE_SCATTER        = safeLoadPixelImage("/view/assets/objects_new/mine_stone_scatter.png", 0, 0);
+        MINE_CART                 = safeLoadPixelImage("/view/assets/objects_new/mine_cart.png", 0, 0);
         if (OBJ_TREE_STUMP != null) {
             STUMP_IMAGE = OBJ_TREE_STUMP; // Đồng bộ gốc cây mới cho cả cây vừa bị chặt
         }
@@ -1496,7 +1524,19 @@ public class Assets {
             case "log":            return OBJ_FALLEN_LOG_HORIZONTAL;
             case "campfire_off":   return OBJ_CAMPFIRE_PIT_UNLIT;
             case "signpost_left":  return OBJ_SIGNPOST_WOOD_LEFT;
-            default:               return null;
+            case "mine_entrance":            return MINE_ENTRANCE;
+            case "mine_ground_slab_wide":    return MINE_STONE_SLAB_WIDE;
+            case "mine_ground_slab_pebbles": return MINE_STONE_SLAB_PEBBLES;
+            case "mine_ground_flags_1":      return MINE_STONE_FLAGS_1;
+            case "mine_ground_flags_2":      return MINE_STONE_FLAGS_2;
+            case "mine_ground_flags_3":      return MINE_STONE_FLAGS_3;
+            case "mine_ground_flags_4":      return MINE_STONE_FLAGS_4;
+            case "mine_ground_pebbles":      return MINE_STONE_PEBBLES;
+            case "mine_ground_cracked_dark": return MINE_STONE_CRACKED_DARK;
+            case "mine_ground_scatter":      return MINE_STONE_SCATTER;
+            case "mine_decor_mound_low":     return MINE_STONE_MOUND_LOW;
+            case "mine_cart":                return MINE_CART;
+            default:                         return null;
         }
     }
 
