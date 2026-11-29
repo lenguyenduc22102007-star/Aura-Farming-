@@ -55,6 +55,15 @@ public class Assets {
     public static Image GRASS_TILE;
     public static Image PATH_TILE;
     public static Image DIRT_TILE;
+    public static Image TILE_GRASS_BASE;
+    public static Image TILE_GRASS_DETAIL;
+    public static Image TILE_STONE_PATH;
+    public static Image TILE_ROAD_EARTH;
+    private static Image[][] TILE_GRASS_BASE_QUAD;
+    private static Image[][] TILE_GRASS_DETAIL_QUAD;
+    private static Image[][] TILE_STONE_PATH_QUAD;
+    private static Image[][] TILE_ROAD_EARTH_QUAD;
+    private static final Map<Long, Image> ROAD_AUTOTILE_CACHE = new HashMap<>();
     public static Image WATER_TILE;
     public static Image HOUSE_TILE;
     public static Image FACTORY_TILE;
@@ -107,6 +116,27 @@ public class Assets {
     public static Image SIGN_CHICKEN;
     public static Image SIGN_PIG;
     public static Image SIGN_COW;
+
+    // 18 OBJECT ĐỒ HỌA MỚI (/view/assets/objects_new/, tự động khử nền trắng #FFFFFF + auto-crop bằng PixelReader/PixelWriter)
+    public static Image OBJ_ROCK_LARGE_ROUND;
+    public static Image OBJ_ROCK_TALL_OVAL;
+    public static Image OBJ_SIGNPOST_WOOD_RIGHT;
+    public static Image OBJ_BUSH_GREEN;
+    public static Image OBJ_ROCK_FLAT_ANGULAR;
+    public static Image OBJ_PLANTER_PUMPKINS;
+    public static Image OBJ_WOOD_BLOCK_1;
+    public static Image OBJ_WOOD_BLOCK_2;
+    public static Image OBJ_POST_IRON_HOOK;
+    public static Image OBJ_WOOD_PLANK_ANGLED;
+    public static Image OBJ_WATER_TROUGH_WOOD;
+    public static Image OBJ_TOOL_HAMMER_RUSTIC;
+    public static Image OBJ_TOOL_SHOVEL_IRON;
+    public static Image OBJ_ROCK_SMALL_ROUND;
+    public static Image OBJ_TREE_STUMP;
+    public static Image OBJ_FALLEN_LOG_DIAGONAL;
+    public static Image OBJ_FALLEN_LOG_HORIZONTAL;
+    public static Image OBJ_CAMPFIRE_PIT_UNLIT;
+    public static Image OBJ_SIGNPOST_WOOD_LEFT;
 
     // ANIMAL SPRITES
     public static Image PIG_SPRITE;
@@ -222,6 +252,20 @@ public class Assets {
         GRASS_TILE   = safeLoadImage("/view/assets/grass_tile.png");
         PATH_TILE    = safeLoadImage("/view/assets/path_tile.png");
         DIRT_TILE    = safeLoadImage("/view/assets/dirt_tile.png");
+        // Bộ 4 tile nền pixel-art mới (/view/assets/tiles_new/, macro-tile 128x128 chia 2x2 ô 64x64 sắc nét smooth=false)
+        int macroSize = utils.Constant.CELL_SIZE * 2;
+        TILE_GRASS_BASE   = safeLoadPixelImage("/view/assets/tiles_new/tile_grass_base.png",   macroSize, macroSize);
+        TILE_GRASS_DETAIL = safeLoadPixelImage("/view/assets/tiles_new/tile_grass_detail.png", macroSize, macroSize);
+        TILE_STONE_PATH   = safeLoadPixelImage("/view/assets/tiles_new/tile_stone_path.png",   macroSize, macroSize);
+        TILE_ROAD_EARTH   = safeLoadPixelImage("/view/assets/tiles_new/tile_road_earth.png",   macroSize, macroSize);
+        TILE_GRASS_BASE_QUAD   = sliceMacroTile2x2(TILE_GRASS_BASE,   utils.Constant.CELL_SIZE);
+        TILE_GRASS_DETAIL_QUAD = sliceMacroTile2x2(TILE_GRASS_DETAIL, utils.Constant.CELL_SIZE);
+        TILE_STONE_PATH_QUAD   = sliceMacroTile2x2(TILE_STONE_PATH,   utils.Constant.CELL_SIZE);
+        TILE_ROAD_EARTH_QUAD   = sliceMacroTile2x2(TILE_ROAD_EARTH,   utils.Constant.CELL_SIZE);
+        ROAD_AUTOTILE_CACHE.clear();
+        if (TILE_GRASS_BASE_QUAD != null) GRASS_TILE = TILE_GRASS_BASE_QUAD[0][0];
+        if (TILE_STONE_PATH_QUAD != null) PATH_TILE  = TILE_STONE_PATH_QUAD[0][0];
+        if (TILE_ROAD_EARTH_QUAD != null) DIRT_TILE  = TILE_ROAD_EARTH_QUAD[0][0];
         HOUSE_TILE   = safeLoadImage("/view/assets/house_tile.png");
         FACTORY_TILE = safeLoadImage("/view/assets/factory_tile.png");
         TOWER_TILE   = safeLoadImage("/view/assets/tower_tile.png");
@@ -405,6 +449,31 @@ public class Assets {
         SIGN_CHICKEN      = safeLoadPixelImage("/view/assets/props/sign_chicken.png",      0, 0);
         SIGN_PIG          = safeLoadPixelImage("/view/assets/props/sign_pig.png",          0, 0);
         SIGN_COW          = safeLoadPixelImage("/view/assets/props/sign_cow.png",          0, 0);
+
+        // Load 19 object đồ họa mới (khử nền trắng r,g,b > 240 -> Alpha=0 + auto-crop + viền tiếp đất 2D pixel phẳng)
+        OBJ_ROCK_LARGE_ROUND      = loadSpriteStripWhiteBg("/view/assets/objects_new/rock_large_round.png",      0.0);
+        OBJ_ROCK_TALL_OVAL        = loadSpriteStripWhiteBg("/view/assets/objects_new/rock_tall_oval.png",        0.0);
+        OBJ_SIGNPOST_WOOD_RIGHT   = loadSpriteStripWhiteBg("/view/assets/objects_new/signpost_wood_right.png",   0.72);
+        OBJ_BUSH_GREEN            = loadSpriteStripWhiteBg("/view/assets/objects_new/bush_green.png",            0.0);
+        OBJ_ROCK_FLAT_ANGULAR     = loadSpriteStripWhiteBg("/view/assets/objects_new/rock_flat_angular.png",     0.0);
+        OBJ_PLANTER_PUMPKINS      = loadSpriteStripWhiteBg("/view/assets/objects_new/planter_pumpkins.png",      0.0);
+        Image[] woodPair          = loadSplitPairStripWhiteBg("/view/assets/objects_new/wood_blocks_pair.png");
+        OBJ_WOOD_BLOCK_1          = (woodPair != null && woodPair.length > 0) ? woodPair[0] : null;
+        OBJ_WOOD_BLOCK_2          = (woodPair != null && woodPair.length > 1) ? woodPair[1] : null;
+        OBJ_POST_IRON_HOOK        = loadSpriteStripWhiteBg("/view/assets/objects_new/post_iron_hook.png",        0.72);
+        OBJ_WOOD_PLANK_ANGLED     = loadSpriteStripWhiteBg("/view/assets/objects_new/wood_plank_angled.png",     0.0);
+        OBJ_WATER_TROUGH_WOOD     = loadSpriteStripWhiteBg("/view/assets/objects_new/water_trough_wood.png",     0.0);
+        OBJ_TOOL_HAMMER_RUSTIC    = loadSpriteStripWhiteBg("/view/assets/objects_new/tool_hammer_rustic.png",    0.0);
+        OBJ_TOOL_SHOVEL_IRON      = loadSpriteStripWhiteBg("/view/assets/objects_new/tool_shovel_iron.png",      0.0);
+        OBJ_ROCK_SMALL_ROUND      = loadSpriteStripWhiteBg("/view/assets/objects_new/rock_small_round.png",      0.0);
+        OBJ_TREE_STUMP            = loadSpriteStripWhiteBg("/view/assets/objects_new/tree_stump.png",            0.0);
+        OBJ_FALLEN_LOG_DIAGONAL   = loadSpriteStripWhiteBg("/view/assets/objects_new/fallen_log_diagonal.png",   0.0);
+        OBJ_FALLEN_LOG_HORIZONTAL = loadSpriteStripWhiteBg("/view/assets/objects_new/fallen_log_horizontal.png", 0.0);
+        OBJ_CAMPFIRE_PIT_UNLIT    = loadSpriteStripWhiteBg("/view/assets/objects_new/campfire_pit_unlit.png",    0.0);
+        OBJ_SIGNPOST_WOOD_LEFT    = loadSpriteStripWhiteBg("/view/assets/objects_new/signpost_wood_left.png",    0.72);
+        if (OBJ_TREE_STUMP != null) {
+            STUMP_IMAGE = OBJ_TREE_STUMP; // Đồng bộ gốc cây mới cho cả cây vừa bị chặt
+        }
 
         // 8-DIRECTION TOOL RUN & IDLE MAPS (side dùng sheet 72x72 gốc; down/up/down_right/up_right dùng sprite 108x108)
         LUFFY_HOE_RUN_BY_DIR = new HashMap<>();
@@ -1198,6 +1267,369 @@ public class Assets {
             return null;
         }
         return new Image(url.toExternalForm(), width, height, true, false);
+    }
+
+    /** Cắt ảnh macro-tile 128x128 thành lưới 2x2 các ô 64x64 mượt mà không lặp ô đơn. */
+    private static Image[][] sliceMacroTile2x2(Image macro, int tileSize) {
+        if (macro == null || macro.getPixelReader() == null) return null;
+        int mw = (int) macro.getWidth();
+        int mh = (int) macro.getHeight();
+        if (mw < tileSize * 2 || mh < tileSize * 2) {
+            return new Image[][] { { macro, macro }, { macro, macro } };
+        }
+        javafx.scene.image.PixelReader pr = macro.getPixelReader();
+        Image[][] quads = new Image[2][2];
+        for (int qr = 0; qr < 2; qr++) {
+            for (int qc = 0; qc < 2; qc++) {
+                WritableImage sub = new WritableImage(tileSize, tileSize);
+                PixelWriter pw = sub.getPixelWriter();
+                int ox = qc * tileSize;
+                int oy = qr * tileSize;
+                for (int y = 0; y < tileSize; y++) {
+                    for (int x = 0; x < tileSize; x++) {
+                        pw.setArgb(x, y, pr.getArgb(ox + x, oy + y));
+                    }
+                }
+                quads[qr][qc] = sub;
+            }
+        }
+        return quads;
+    }
+
+    /** Chọn tile cỏ tự nhiên theo hash cố định (col, row): ~20% cỏ hoa/bụi nhỏ, ~80% cỏ cơ bản (dùng macro-tile 2x2). */
+    public static Image getGrassTileFor(int col, int row) {
+        boolean isDetail = Math.floorMod(col * 31 + row * 17, 100) < 20;
+        int qr = row & 1;
+        int qc = col & 1;
+        if (isDetail && TILE_GRASS_DETAIL_QUAD != null) return TILE_GRASS_DETAIL_QUAD[qr][qc];
+        if (TILE_GRASS_BASE_QUAD != null) return TILE_GRASS_BASE_QUAD[qr][qc];
+        if (isDetail && TILE_GRASS_DETAIL != null) return TILE_GRASS_DETAIL;
+        if (TILE_GRASS_BASE != null) return TILE_GRASS_BASE;
+        return GRASS_TILE;
+    }
+
+    /** Kiểm tra một gid TMX có thuộc mạng lưới đường đi (PATH) hay không. */
+    public static boolean isRoadGid(int gid) {
+        return (gid >= 5 && gid <= 10) || (gid >= 13 && gid <= 22);
+    }
+
+    /** Quy hoạch đường chính lát đá (Stone path) vs đường nhánh/lối nông thôn đất nện (Earth road). */
+    public static boolean isMainStoneRoad(int row, int col, int gid) {
+        if (!isRoadGid(gid)) return false;
+        // 1) Đại lộ ngang chính trước nhà chính / cối xay gió / cửa hàng (hàng 12..14)
+        if (row >= 12 && row <= 14) return true;
+        // 2) Đại lộ Bắc - Nam trung tâm thẳng tắp qua cầu (cột 17..20)
+        if (col >= 17 && col <= 20) return true;
+        // 3) Các quảng trường đối xứng: Ngã tư trung tâm (11..15), Hai đầu cầu (29..39), Ngã tư Nam (43..46)
+        if (col >= 16 && col <= 21 && ((row >= 11 && row <= 15) || (row >= 29 && row <= 39) || (row >= 43 && row <= 46))) return true;
+        // 4) Đại lộ khu Nam nối Hồ bơi & Casino (hàng 44..45, cột 3..36)
+        if (row >= 44 && row <= 45 && col >= 3 && col <= 36) return true;
+        // Còn lại: lối rừng Tây-Bắc (7..8), lối trại Đông-Bắc (24..25), sân cổng ruộng (15..16), lối nhà dưới (15..16),
+        // đại lộ đất chuồng thú & nhà kho (22..23 & hàng 22..23 cột 22..37), cổng vườn cây ăn quả (9..10), lối hầm mỏ (24..26) -> Đường đất nện!
+        return false;
+    }
+
+    // Biên dạng răng cưa pixel-art 2px (4..10px) để viền cỏ ôm tự nhiên vào mép đường lát đá & đường đất (thuần 2D pixel, không blur)
+    private static final int[] ROAD_GRASS_EDGE_PROFILE = {
+        6,6,8,8,6,6,4,4,6,6,8,8,10,10,8,8,6,6,4,4,6,6,8,8,6,6,4,4,6,6,8,8,
+        8,8,6,6,4,4,6,6,8,8,6,6,4,4,6,6,10,10,8,8,6,6,4,4,6,6,8,8,6,6,6,6
+    };
+
+    /**
+     * Sinh & cache tile đường 64x64 (lát đá hoặc đất nện) có bo mép cỏ pixel-art 2D tự nhiên theo 8 ô lân cận
+     * và chuyển tiếp mềm tại giao lộ đường đá <-> đường đất.
+     */
+    public static Image getAutotiledRoadTile(
+            int col, int row, boolean useStone,
+            boolean grassN, boolean grassS, boolean grassW, boolean grassE,
+            boolean grassNW, boolean grassNE, boolean grassSW, boolean grassSE,
+            boolean otherRoadN, boolean otherRoadS, boolean otherRoadW, boolean otherRoadE) {
+        int qr = row & 1;
+        int qc = col & 1;
+        Image baseImg = useStone
+                ? (TILE_STONE_PATH_QUAD != null ? TILE_STONE_PATH_QUAD[qr][qc] : TILE_STONE_PATH)
+                : (TILE_ROAD_EARTH_QUAD != null ? TILE_ROAD_EARTH_QUAD[qr][qc] : TILE_ROAD_EARTH);
+        if (baseImg == null || baseImg.getPixelReader() == null) return baseImg;
+
+        boolean hasEdge = grassN || grassS || grassW || grassE
+                || grassNW || grassNE || grassSW || grassSE
+                || otherRoadN || otherRoadS || otherRoadW || otherRoadE;
+        if (!hasEdge) {
+            return baseImg;
+        }
+
+        boolean detailGrass = Math.floorMod(col * 31 + row * 17, 100) < 20;
+        long mask = 0L;
+        if (useStone)    mask |= 1L << 0;
+        if (detailGrass) mask |= 1L << 1;
+        mask |= ((long) qr) << 2;
+        mask |= ((long) qc) << 3;
+        if (grassN)      mask |= 1L << 4;
+        if (grassS)      mask |= 1L << 5;
+        if (grassW)      mask |= 1L << 6;
+        if (grassE)      mask |= 1L << 7;
+        if (grassNW)     mask |= 1L << 8;
+        if (grassNE)     mask |= 1L << 9;
+        if (grassSW)     mask |= 1L << 10;
+        if (grassSE)     mask |= 1L << 11;
+        if (otherRoadN)  mask |= 1L << 12;
+        if (otherRoadS)  mask |= 1L << 13;
+        if (otherRoadW)  mask |= 1L << 14;
+        if (otherRoadE)  mask |= 1L << 15;
+
+        Image cached = ROAD_AUTOTILE_CACHE.get(mask);
+        if (cached != null) return cached;
+
+        Image grassImg = getGrassTileFor(col, row);
+        Image otherImg = useStone
+                ? (TILE_ROAD_EARTH_QUAD != null ? TILE_ROAD_EARTH_QUAD[qr][qc] : TILE_ROAD_EARTH)
+                : (TILE_STONE_PATH_QUAD != null ? TILE_STONE_PATH_QUAD[qr][qc] : TILE_STONE_PATH);
+        if (grassImg == null || grassImg.getPixelReader() == null) return baseImg;
+
+        int s = utils.Constant.CELL_SIZE;
+        javafx.scene.image.PixelReader bp = baseImg.getPixelReader();
+        javafx.scene.image.PixelReader gp = grassImg.getPixelReader();
+        javafx.scene.image.PixelReader op = (otherImg != null) ? otherImg.getPixelReader() : null;
+        WritableImage out = new WritableImage(s, s);
+        PixelWriter pw = out.getPixelWriter();
+
+        int curbR = useStone ? 82  : 126;
+        int curbG = useStone ? 68  : 102;
+        int curbB = useStone ? 52  : 70;
+        int pOffX = (qc == 1) ? 13 : 0;
+        int pOffY = (qr == 1) ? 19 : 0;
+
+        for (int y = 0; y < s; y++) {
+            for (int x = 0; x < s; x++) {
+                boolean inGrass = false;
+                boolean isCurb = false;
+                if (grassN) {
+                    int d = ROAD_GRASS_EDGE_PROFILE[(x + pOffX) & 63];
+                    if (y < d) inGrass = true;
+                    else if (y < d + 2) isCurb = true;
+                }
+                if (grassS) {
+                    int d = ROAD_GRASS_EDGE_PROFILE[(x + pOffX + 11) & 63];
+                    if (y >= s - d) inGrass = true;
+                    else if (y >= s - d - 2) isCurb = true;
+                }
+                if (grassW) {
+                    int d = ROAD_GRASS_EDGE_PROFILE[(y + pOffY) & 63];
+                    if (x < d) inGrass = true;
+                    else if (x < d + 2) isCurb = true;
+                }
+                if (grassE) {
+                    int d = ROAD_GRASS_EDGE_PROFILE[(y + pOffY + 11) & 63];
+                    if (x >= s - d) inGrass = true;
+                    else if (x >= s - d - 2) isCurb = true;
+                }
+                // Bo tròn góc ngoài pixel-art khi 2 cạnh kề đều là cỏ
+                if (grassN && grassW && x < 18 && y < 18 && ((18 - x) * (18 - x) + (18 - y) * (18 - y) > 196)) inGrass = true;
+                if (grassN && grassE && x >= s - 18 && y < 18 && ((x - (s - 19)) * (x - (s - 19)) + (18 - y) * (18 - y) > 196)) inGrass = true;
+                if (grassS && grassW && x < 18 && y >= s - 18 && ((18 - x) * (18 - x) + (y - (s - 19)) * (y - (s - 19)) > 196)) inGrass = true;
+                if (grassS && grassE && x >= s - 18 && y >= s - 18 && ((x - (s - 19)) * (x - (s - 19)) + (y - (s - 19)) * (y - (s - 19)) > 196)) inGrass = true;
+
+                // Bo nhẹ góc trong tại các ngã ba / ngã tư
+                if (grassNW && (x * x + y * y < 64)) inGrass = true;
+                if (grassNE && ((s - 1 - x) * (s - 1 - x) + y * y < 64)) inGrass = true;
+                if (grassSW && (x * x + (s - 1 - y) * (s - 1 - y) < 64)) inGrass = true;
+                if (grassSE && ((s - 1 - x) * (s - 1 - x) + (s - 1 - y) * (s - 1 - y) < 64)) inGrass = true;
+
+                if (inGrass) {
+                    pw.setArgb(x, y, gp.getArgb(x, y));
+                } else {
+                    // Chuyển tiếp răng cưa tự nhiên giữa đường lát đá chính <-> đường đất nhánh
+                    boolean useOther = false;
+                    if (op != null && !useStone) {
+                        if (otherRoadN && y < (ROAD_GRASS_EDGE_PROFILE[(x + pOffX + 5) & 63] / 2 + 2)) useOther = true;
+                        if (otherRoadS && y >= s - (ROAD_GRASS_EDGE_PROFILE[(x + pOffX + 9) & 63] / 2 + 2)) useOther = true;
+                        if (otherRoadW && x < (ROAD_GRASS_EDGE_PROFILE[(y + pOffY + 5) & 63] / 2 + 2)) useOther = true;
+                        if (otherRoadE && x >= s - (ROAD_GRASS_EDGE_PROFILE[(y + pOffY + 9) & 63] / 2 + 2)) useOther = true;
+                    }
+                    int argb = useOther ? op.getArgb(x, y) : bp.getArgb(x, y);
+                    if (isCurb) {
+                        int br = (argb >>> 16) & 0xFF;
+                        int bg = (argb >>> 8) & 0xFF;
+                        int bb = argb & 0xFF;
+                        int nr = (br * 2 + curbR) / 3;
+                        int ng = (bg * 2 + curbG) / 3;
+                        int nb = (bb * 2 + curbB) / 3;
+                        argb = 0xFF000000 | (nr << 16) | (ng << 8) | nb;
+                    }
+                    pw.setArgb(x, y, argb);
+                }
+            }
+        }
+        ROAD_AUTOTILE_CACHE.put(mask, out);
+        return out;
+    }
+
+    /** Trả về ảnh mới đã tách nền trắng + auto-crop cho các object TMX cần thay thế (null nếu giữ sprite cũ). */
+    public static Image getNewObjectOverride(String objName) {
+        if (objName == null || objName.isEmpty()) return null;
+        String k = objName.toLowerCase();
+        switch (k) {
+            case "rock_large":     return OBJ_ROCK_LARGE_ROUND;
+            case "rock_small":     return OBJ_ROCK_TALL_OVAL;
+            case "signpost_right": return OBJ_SIGNPOST_WOOD_RIGHT;
+            case "bush1":
+            case "bush2":
+            case "bush3":
+            case "bush4":
+            case "bush5":
+            case "bush6":          return OBJ_BUSH_GREEN;
+            case "rock_cracked":
+            case "rock_flat":      return OBJ_ROCK_FLAT_ANGULAR;
+            case "garden_bed_v":   return OBJ_PLANTER_PUMPKINS;
+            case "crate1":         return OBJ_WOOD_BLOCK_1;
+            case "crate2":
+            case "crate3":         return OBJ_WOOD_BLOCK_2;
+            case "farm_hoe":       return OBJ_POST_IRON_HOOK;
+            case "wood_plank":     return OBJ_WOOD_PLANK_ANGLED;
+            case "water_trough":   return OBJ_WATER_TROUGH_WOOD;
+            case "farm_rake":      return OBJ_TOOL_HAMMER_RUSTIC;
+            case "farm_shovel":    return OBJ_TOOL_SHOVEL_IRON;
+            case "pebble1":
+            case "pebble2":        return OBJ_ROCK_SMALL_ROUND;
+            case "stump":          return OBJ_TREE_STUMP;
+            case "log_diag":       return OBJ_FALLEN_LOG_DIAGONAL;
+            case "log":            return OBJ_FALLEN_LOG_HORIZONTAL;
+            case "campfire_off":   return OBJ_CAMPFIRE_PIT_UNLIT;
+            case "signpost_left":  return OBJ_SIGNPOST_WOOD_LEFT;
+            default:               return null;
+        }
+    }
+
+    /** Load PNG nền trắng, lọc toàn bộ pixel trắng/gần trắng (r,g,b > 240) sang trong suốt (0x00000000) và auto-crop sát viền. */
+    public static Image loadSpriteStripWhiteBg(String path) {
+        return loadSpriteStripWhiteBg(path, 0.0);
+    }
+
+    /** Load PNG nền trắng, khử nền + auto-crop + thêm viền pixel 2D phẳng sát cạnh đáy (groundThresholdRatio: 0.0 = toàn bộ đáy, 0.72 = chỉ chân cọc đứng). */
+    public static Image loadSpriteStripWhiteBg(String path, double groundThresholdRatio) {
+        Image raw = safeLoadPixelImage(path, 0, 0);
+        if (raw == null || raw.getPixelReader() == null) return null;
+        int w = (int) raw.getWidth();
+        int h = (int) raw.getHeight();
+        return stripWhiteBgAndCrop(raw.getPixelReader(), 0, 0, w, h, groundThresholdRatio);
+    }
+
+    /** Tự động cắt đôi ảnh cặp thùng gỗ (trái / phải), khử nền trắng & auto-crop độc lập từng sprite. */
+    public static Image[] loadSplitPairStripWhiteBg(String path) {
+        Image raw = safeLoadPixelImage(path, 0, 0);
+        if (raw == null || raw.getPixelReader() == null) return null;
+        int w = (int) raw.getWidth();
+        int h = (int) raw.getHeight();
+        int midX = w / 2;
+        Image left  = stripWhiteBgAndCrop(raw.getPixelReader(), 0, 0, midX, h, 0.0);
+        Image right = stripWhiteBgAndCrop(raw.getPixelReader(), midX, 0, w - midX, h, 0.0);
+        return new Image[] { left, right };
+    }
+
+    private static boolean isNearWhiteArgb(int argb, int threshold) {
+        int a = (argb >>> 24) & 0xFF;
+        if (a == 0) return true;
+        int r = (argb >>> 16) & 0xFF;
+        int g = (argb >>> 8) & 0xFF;
+        int b = argb & 0xFF;
+        return r > threshold && g > threshold && b > threshold;
+    }
+
+    private static Image stripWhiteBgAndCrop(javafx.scene.image.PixelReader reader, int startX, int startY, int w, int h, double groundThresholdRatio) {
+        if (reader == null || w <= 0 || h <= 0) return null;
+        int[] pixels = new int[w * h];
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int argb = reader.getArgb(startX + x, startY + y);
+                // Bước 1: lọc trực tiếp các pixel trắng & gần trắng (r,g,b > 240) thành trong suốt hoàn toàn
+                pixels[y * w + x] = isNearWhiteArgb(argb, 240) ? 0x00000000 : argb;
+            }
+        }
+        // Bước 2: flood-fill từ 4 mép ảnh để khử thêm viền trắng mờ (r,g,b > 222) quanh rìa object
+        boolean[] visited = new boolean[w * h];
+        int[] queue = new int[w * h];
+        int qHead = 0, qTail = 0;
+        for (int x = 0; x < w; x++) {
+            int topIdx = x;
+            int botIdx = (h - 1) * w + x;
+            if (isNearWhiteArgb(pixels[topIdx], 222)) { visited[topIdx] = true; queue[qTail++] = topIdx; }
+            if (!visited[botIdx] && isNearWhiteArgb(pixels[botIdx], 222)) { visited[botIdx] = true; queue[qTail++] = botIdx; }
+        }
+        for (int y = 0; y < h; y++) {
+            int lIdx = y * w;
+            int rIdx = y * w + (w - 1);
+            if (!visited[lIdx] && isNearWhiteArgb(pixels[lIdx], 222)) { visited[lIdx] = true; queue[qTail++] = lIdx; }
+            if (!visited[rIdx] && isNearWhiteArgb(pixels[rIdx], 222)) { visited[rIdx] = true; queue[qTail++] = rIdx; }
+        }
+        while (qHead < qTail) {
+            int idx = queue[qHead++];
+            pixels[idx] = 0x00000000;
+            int cx = idx % w;
+            int cy = idx / w;
+            if (cx > 0) {
+                int n = idx - 1;
+                if (!visited[n] && isNearWhiteArgb(pixels[n], 222)) { visited[n] = true; queue[qTail++] = n; }
+            }
+            if (cx + 1 < w) {
+                int n = idx + 1;
+                if (!visited[n] && isNearWhiteArgb(pixels[n], 222)) { visited[n] = true; queue[qTail++] = n; }
+            }
+            if (cy > 0) {
+                int n = idx - w;
+                if (!visited[n] && isNearWhiteArgb(pixels[n], 222)) { visited[n] = true; queue[qTail++] = n; }
+            }
+            if (cy + 1 < h) {
+                int n = idx + w;
+                if (!visited[n] && isNearWhiteArgb(pixels[n], 222)) { visited[n] = true; queue[qTail++] = n; }
+            }
+        }
+        // Bước 3: Auto-crop sát bounding box các pixel không trong suốt
+        int minX = w, minY = h, maxX = -1, maxY = -1;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                if ((pixels[y * w + x] >>> 24) != 0) {
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+        if (maxX < minX || maxY < minY) return null;
+        int cw = maxX - minX + 1;
+        int ch = maxY - minY + 1;
+        // Bước 4: Thêm viền tiếp đất 2D pixel phẳng (1-2 game pixel, không blur, không DropShadow 3D) sát ngay cạnh đáy tiếp xúc mặt đất
+        int padB = Math.max(4, Math.min(8, ch / 24));
+        WritableImage out = new WritableImage(cw, ch + padB);
+        PixelWriter pw = out.getPixelWriter();
+        for (int y = 0; y < ch; y++) {
+            for (int x = 0; x < cw; x++) {
+                pw.setArgb(x, y, pixels[(minY + y) * w + (minX + x)]);
+            }
+        }
+        int minGroundY = (int) Math.floor(ch * Math.max(0.0, Math.min(0.95, groundThresholdRatio)));
+        int halfPad = Math.max(1, padB / 2);
+        final int contactInnerArgb = 0x5E121E0C; // Viền pixel 2D phẳng sát đáy (tối nhẹ theo nền cỏ/đất)
+        final int contactOuterArgb = 0x2C121E0C; // Bước mờ 1px cuối cho mịn cạnh 2D
+        for (int x = 2; x < cw - 2; x++) {
+            int botY = -1;
+            for (int y = ch - 1; y >= 0; y--) {
+                if ((pixels[(minY + y) * w + (minX + x)] >>> 24) != 0) {
+                    botY = y;
+                    break;
+                }
+            }
+            if (botY >= minGroundY) {
+                for (int dy = 1; dy <= padB; dy++) {
+                    int ny = botY + dy;
+                    if (ny >= ch + padB) break;
+                    // Chỉ tô vào ô trong suốt ngay dưới cạnh đáy
+                    if (ny < ch && (pixels[(minY + ny) * w + (minX + x)] >>> 24) != 0) break;
+                    pw.setArgb(x, ny, (dy <= halfPad) ? contactInnerArgb : contactOuterArgb);
+                }
+            }
+        }
+        return out;
     }
 
     // HÀM LOAD ẢNH AN TOÀN (Sẽ báo chính xác file nào bị thiếu)

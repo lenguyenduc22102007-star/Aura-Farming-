@@ -3108,9 +3108,15 @@ public class InGameController {
                         continue;
                     }
 
-                    // Xử lý các Object tĩnh
-                    javafx.scene.image.Image img = null;
-                    if (obj.gid > 0) {
+                    // Bỏ qua các decal bí ngô cũ đặt đè lên garden_bed_v vì planter_pumpkins.png đã có sẵn 2 quả bí ngô sắc nét
+                    if (Assets.OBJ_PLANTER_PUMPKINS != null && (objName.equals("pumpkin_big") || objName.equals("pumpkin_vine"))) {
+                        continue;
+                    }
+
+                    // Xử lý các Object tĩnh (ưu tiên bộ 9 ảnh mới trong /view/assets/objects_new/ đã khử nền trắng + auto-crop)
+                    javafx.scene.image.Image newOverrideImg = Assets.getNewObjectOverride(objName);
+                    javafx.scene.image.Image img = newOverrideImg;
+                    if (img == null && obj.gid > 0) {
                         img = tmxMap.getTileImage(obj.gid);
                     }
                     
@@ -3148,17 +3154,32 @@ public class InGameController {
 
                     if (img != null) {
                         ImageView objView = new ImageView(img);
-                        objView.setFitWidth(obj.width * scale);
-                        objView.setFitHeight(obj.height * scale);
-                        objView.setLayoutX(obj.x * scale);
-                        
+                        double fitW = obj.width * scale;
+                        double fitH = obj.height * scale;
+                        double layoutX = obj.x * scale;
                         // Default behavior for Tiled tile-objects (gid > 0): Y is bottom
                         // If it's a regular rect object (gid == 0), Y is top
-                        if (obj.gid > 0) {
-                            objView.setLayoutY((obj.y - obj.height) * scale);
-                        } else {
-                            objView.setLayoutY(obj.y * scale);
+                        double layoutY = (obj.gid > 0) ? ((obj.y - obj.height) * scale) : (obj.y * scale);
+
+                        // Giữ đúng tỷ lệ cho các sprite dễ bị méo khi kéo khung (đá bầu dục, xẻng sắt, thân cây nằm ngang) và neo chuẩn chân đế (bottom-center)
+                        if ((newOverrideImg == Assets.OBJ_ROCK_TALL_OVAL || newOverrideImg == Assets.OBJ_FALLEN_LOG_HORIZONTAL) && img.getWidth() > 0 && img.getHeight() > 0) {
+                            double bottomCenterX = layoutX + fitW * 0.5;
+                            double bottomY = layoutY + fitH;
+                            fitH = fitW * (img.getHeight() / img.getWidth());
+                            layoutX = bottomCenterX - fitW * 0.5;
+                            layoutY = bottomY - fitH;
+                        } else if (newOverrideImg == Assets.OBJ_TOOL_SHOVEL_IRON && img.getWidth() > 0 && img.getHeight() > 0) {
+                            double bottomCenterX = layoutX + fitW * 0.5;
+                            double bottomY = layoutY + fitH;
+                            fitW = fitH * (img.getWidth() / img.getHeight());
+                            layoutX = bottomCenterX - fitW * 0.5;
+                            layoutY = bottomY - fitH;
                         }
+
+                        objView.setFitWidth(fitW);
+                        objView.setFitHeight(fitH);
+                        objView.setLayoutX(layoutX);
+                        objView.setLayoutY(layoutY);
                         
                         // Sort by Y for depth
                         String lowerName = objName.toLowerCase();
@@ -3174,12 +3195,12 @@ public class InGameController {
                             objView.setUserData(-490.0); // Hồ bơi sát mặt đất, viền gạch nằm dưới nhân vật & ghế
                         } else if (lowerName.equals("pool_lounger")) {
                             objView.setUserData(-460.0); // Ghế tắm nắng nằm dưới lưng nhân vật khi nằm thư giãn
-                        } else if (lowerName.contains("construction") || lowerName.contains("farm_rake") || lowerName.contains("farm_hoe") || lowerName.contains("farm_shovel") || lowerName.contains("broken_")) {
+                        } else if (lowerName.contains("construction") || lowerName.contains("farm_rake") || lowerName.contains("farm_shovel") || lowerName.contains("broken_")) {
                             objView.setUserData(-500.0); // Ground decals always stay underneath player/trees/buildings
                         } else if (lowerName.contains("garden_bed")) {
-                            objView.setUserData(objView.getLayoutY() + 10.0); // Pumpkins/vines inside bed sort on top
+                            objView.setUserData(layoutY + fitH); // Khung gỗ trồng 2 quả bí ngô xếp lớp 2.5D chuẩn theo chân đế
                         } else {
-                            objView.setUserData((double)(objView.getLayoutY() + (obj.height * scale)));
+                            objView.setUserData((double)(layoutY + fitH));
                         }
                         objView.setSmooth(false);
                         
@@ -4007,6 +4028,7 @@ public class InGameController {
                     entityPane.getChildren().add(facSign);
                 }
             } else if (idLow.equals("mine_sign") && entityPane != null) {
+                objView.setVisible(false); // Ẩn sprite cục đá mờ cũ, chỉ giữ bảng tên khu mỏ sắc nét
                 Label mineLbl = new Label("⛏ KHU MỎ ĐÁ & ĐÚC VÒI TƯỚI");
                 mineLbl.setMouseTransparent(true);
                 mineLbl.setManaged(false);
@@ -7437,11 +7459,12 @@ private final class Tile {
             dirtOverlay.setVisible(false);
             pestMark.setVisible(false);
             if (cell.getTerrain() == TerrainType.DIRT && tmxMap != null) {
-                javafx.scene.image.Image grassImg = tmxMap.getTileImage(1);
+                javafx.scene.image.Image grassImg = Assets.getGrassTileFor(cell.getX(), cell.getY());
+                if (grassImg == null) grassImg = tmxMap.getTileImage(1);
                 if (grassImg != null) {
                     ImageView grassUnderlay = new ImageView(grassImg);
-                    grassUnderlay.setFitWidth(Constant.CELL_SIZE);
-                    grassUnderlay.setFitHeight(Constant.CELL_SIZE);
+                    grassUnderlay.setFitWidth(Constant.CELL_SIZE + 1.5);
+                    grassUnderlay.setFitHeight(Constant.CELL_SIZE + 1.5);
                     grassUnderlay.setSmooth(false);
                     grassUnderlay.setMouseTransparent(true);
                     pane.getChildren().add(grassUnderlay);
@@ -7501,7 +7524,55 @@ void style() {
                     backgroundView.setEffect(null);
                 } else {
                     backgroundView.setEffect(null);
-                    img = (gid > 0 && tmxMap != null) ? tmxMap.getTileImage(gid) : null;
+                    backgroundView.setSmooth(false);
+                    int col = cell.getX();
+                    int row = cell.getY();
+                    if (gid == 11 || gid == 12) {
+                        // Sông nước giữ nguyên tile nước gốc
+                        img = (tmxMap != null) ? tmxMap.getTileImage(gid) : null;
+                    } else if (Assets.isRoadGid(gid) && (Assets.TILE_STONE_PATH != null || Assets.TILE_ROAD_EARTH != null)) {
+                        // Quy hoạch đường lát đá chính (Stone path) & lối nông thôn đất nện (Earth road) có bo mép cỏ 2D pixel tự nhiên
+                        boolean useStone = Assets.isMainStoneRoad(row, col, gid);
+                        int[][] gData = (tmxMap != null && !tmxMap.layers.isEmpty()) ? tmxMap.layers.get(0).data : null;
+                        int gh = (gData != null) ? gData.length : 0;
+                        int gw = (gh > 0) ? gData[0].length : 0;
+                        int gN  = (gData != null && row > 0) ? gData[row - 1][col] : gid;
+                        int gS  = (gData != null && row + 1 < gh) ? gData[row + 1][col] : gid;
+                        int gW  = (gData != null && col > 0) ? gData[row][col - 1] : gid;
+                        int gE  = (gData != null && col + 1 < gw) ? gData[row][col + 1] : gid;
+                        int gNW = (gData != null && row > 0 && col > 0) ? gData[row - 1][col - 1] : gid;
+                        int gNE = (gData != null && row > 0 && col + 1 < gw) ? gData[row - 1][col + 1] : gid;
+                        int gSW = (gData != null && row + 1 < gh && col > 0) ? gData[row + 1][col - 1] : gid;
+                        int gSE = (gData != null && row + 1 < gh && col + 1 < gw) ? gData[row + 1][col + 1] : gid;
+
+                        boolean rN = Assets.isRoadGid(gN), rS = Assets.isRoadGid(gS), rW = Assets.isRoadGid(gW), rE = Assets.isRoadGid(gE);
+                        boolean grassN = !rN && gN != 11 && gN != 12;
+                        boolean grassS = !rS && gS != 11 && gS != 12;
+                        boolean grassW = !rW && gW != 11 && gW != 12;
+                        boolean grassE = !rE && gE != 11 && gE != 12;
+                        boolean grassNW = !grassN && !grassW && !Assets.isRoadGid(gNW) && gNW != 11 && gNW != 12;
+                        boolean grassNE = !grassN && !grassE && !Assets.isRoadGid(gNE) && gNE != 11 && gNE != 12;
+                        boolean grassSW = !grassS && !grassW && !Assets.isRoadGid(gSW) && gSW != 11 && gSW != 12;
+                        boolean grassSE = !grassS && !grassE && !Assets.isRoadGid(gSE) && gSE != 11 && gSE != 12;
+                        boolean otherN = rN && (Assets.isMainStoneRoad(row - 1, col, gN) != useStone);
+                        boolean otherS = rS && (Assets.isMainStoneRoad(row + 1, col, gS) != useStone);
+                        boolean otherW = rW && (Assets.isMainStoneRoad(row, col - 1, gW) != useStone);
+                        boolean otherE = rE && (Assets.isMainStoneRoad(row, col + 1, gE) != useStone);
+
+                        img = Assets.getAutotiledRoadTile(
+                                col, row, useStone,
+                                grassN, grassS, grassW, grassE,
+                                grassNW, grassNE, grassSW, grassSE,
+                                otherN, otherS, otherW, otherE);
+                    } else if (cell.getTerrain() == TerrainType.GRASS || gid == 1 || gid == 2 || gid == 4 || gid == 23 || gid == 24) {
+                        // Nền cỏ: ~20% cỏ hoa/bụi nhỏ (tile_grass_detail), ~80% cỏ cơ bản (tile_grass_base) theo hash cố định (col, row)
+                        img = Assets.getGrassTileFor(col, row);
+                        if (img == null && gid > 0 && tmxMap != null) {
+                            img = tmxMap.getTileImage(gid);
+                        }
+                    } else {
+                        img = (gid > 0 && tmxMap != null) ? tmxMap.getTileImage(gid) : null;
+                    }
                     backgroundView.setScaleX(1.0);
                     backgroundView.setScaleY(1.0);
                 }

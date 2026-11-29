@@ -19,6 +19,7 @@ import model.soil.FarmMap;
 import model.weather.Weather;
 import model.weather.WeatherType;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -51,7 +52,34 @@ public final class SaveManager {
     private SaveManager() {}
 
     private static Path file() {
-        return Paths.get(System.getProperty("user.home"), ".smartfarm", "savegame.properties");
+        Path target = Paths.get(System.getProperty("user.home") + File.separator + "OnePieceFarm" + File.separator + "save.json");
+        migrateLegacySaveIfNeeded(target);
+        return target;
+    }
+
+    /**
+     * Nếu chưa có file save trong %USERPROFILE%/OnePieceFarm/save.json nhưng tồn tại file save cũ
+     * ở thư mục gốc project hoặc thư mục ~/.smartfarm cũ, tự động copy sang để giữ nguyên tiến độ chơi.
+     */
+    private static void migrateLegacySaveIfNeeded(Path target) {
+        if (Files.isRegularFile(target)) return;
+        Path[] legacyCandidates = new Path[] {
+            Paths.get(System.getProperty("user.dir"), "save.json"),
+            Paths.get(System.getProperty("user.dir"), "savegame.properties"),
+            Paths.get(System.getProperty("user.home"), ".smartfarm", "savegame.properties")
+        };
+        for (Path legacy : legacyCandidates) {
+            if (Files.isRegularFile(legacy)) {
+                try {
+                    Files.createDirectories(target.getParent());
+                    Files.copy(legacy, target, StandardCopyOption.REPLACE_EXISTING);
+                    System.out.println("[SaveManager] Migrated legacy save from " + legacy + " -> " + target);
+                    return;
+                } catch (IOException e) {
+                    System.err.println("[SaveManager] Could not migrate legacy save: " + e);
+                }
+            }
+        }
     }
 
     public static boolean exists() {

@@ -16,7 +16,12 @@ if errorlevel 1 (
 )
 
 echo [2/3] Syncing view resources...
-xcopy /E /I /Y /Q "%~dp0view" "%OUT_DIR%\view" >nul
+robocopy "%~dp0view" "%OUT_DIR%\view" /E /XF *.java /NFL /NDL /NJH /NJS /NC /NS >nul
+if %errorlevel% GEQ 8 (
+    echo Resource sync failed!
+    pause
+    exit /b 1
+)
 
 echo [3/3] Launching Smart Farm...
 java --module-path "%FX_LIB%" --add-modules javafx.controls,javafx.fxml -cp "%OUT_DIR%" Main

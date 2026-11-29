@@ -44,9 +44,11 @@ public class TiledMap {
 
     private InputStream getStream(String path) {
         try {
-            File f = new File(System.getProperty("user.dir"), path.startsWith("/") ? path.substring(1) : path);
+            String rel = path.startsWith("/") ? path.substring(1) : path;
+            File f = new File(System.getProperty("user.dir"), rel);
             if (f.exists()) return new FileInputStream(f);
-            return getClass().getResourceAsStream(path);
+            String resPath = path.startsWith("/") ? path : ("/" + path);
+            return getClass().getResourceAsStream(resPath);
         } catch (Exception e) {
             return null;
         }
