@@ -178,8 +178,10 @@ public final class SaveManager {
     }
 
     // ----------------------------------------------------------------- read
+    public record LoadedFarm(Properties state, String name, int day, int money) {}
+
     /** Return null only when the save file is missing. */
-    public static Properties readForContinue() throws IOException {
+    public static LoadedFarm loadFarm() throws IOException {
         Properties data = new Properties();
         try (InputStream in = Files.newInputStream(file())) {
             data.load(in);
@@ -192,17 +194,18 @@ public final class SaveManager {
             throw new IOException("Phiên bản tệp lưu không được hỗ trợ.");
         }
         try {
-            Integer.parseInt(data.getProperty("day", "1"));
-            Integer.parseInt(data.getProperty("money", "0"));
+            int day = Integer.parseInt(data.getProperty("day", "1"));
+            int money = Integer.parseInt(data.getProperty("money", Integer.toString(utils.Constant.START_MONEY)));
+            return new LoadedFarm(data, readFarmName(data), day, money);
         } catch (NumberFormatException malformed) {
             throw new IOException("Ngày hoặc số tiền trong tệp lưu không hợp lệ.", malformed);
         }
-        return data;
     }
 
     public static Properties read() {
         try {
-            return readForContinue();
+            LoadedFarm farm = loadFarm();
+            return farm == null ? null : farm.state();
         } catch (IOException unreadable) {
             return null;
         }

@@ -82,10 +82,7 @@ public final class MainMenuController {
     private boolean transitionRunning = false;
 
     private boolean continueEnabled = false;
-    private String savedFarmName = "Nông Trại Vui Vẻ";
-    private boolean previewUnavailable;
-    private int savedDay = 1;
-    private int savedMoney = 200;
+    private String savePreviewText = "";
 
     // Thành phần nền & logo dùng chung 2 state
     private ImageView bgImageView;
@@ -190,20 +187,21 @@ public final class MainMenuController {
     public void setContinueEnabled(boolean enabled) {
         this.continueEnabled = enabled;
         refreshContinueButtonState();
+        if (overwriteWarnLabel != null) {
+            overwriteWarnLabel.setVisible(enabled);
+            overwriteWarnLabel.setManaged(enabled);
+        }
     }
 
     public void updateFarmPreview(boolean hasSave, String farmName, int day, int money) {
-        this.continueEnabled = hasSave;
-        previewUnavailable = hasSave && farmName == null;
-        this.savedFarmName = (farmName != null && !farmName.trim().isEmpty()) ? farmName.trim() : "Nông Trại Vui Vẻ";
-        this.savedDay = Math.max(1, day);
-        this.savedMoney = Math.max(0, money);
+        String name = farmName == null || farmName.isBlank() ? "Nông Trại Vui Vẻ" : farmName.trim();
+        savePreviewText = "Nông trại: " + name + "  •  Ngày " + Math.max(1, day) + "  •  $" + Math.max(0, money);
+        setContinueEnabled(hasSave);
+    }
 
-        refreshContinueButtonState();
-        if (overwriteWarnLabel != null) {
-            overwriteWarnLabel.setVisible(hasSave);
-            overwriteWarnLabel.setManaged(hasSave);
-        }
+    public void showUnavailableSave() {
+        savePreviewText = "Không thể đọc thông tin nông trại đã lưu.";
+        setContinueEnabled(true);
     }
 
     /** Chuyển thẳng vào Phần 2 (MAIN_ACTIONS) khi người chơi quay về Main Menu từ trong game. */
@@ -351,8 +349,7 @@ public final class MainMenuController {
         }
         if (savePreviewTag != null) {
             if (canContinue) {
-                savePreviewTag.setText(previewUnavailable ? "Không thể đọc thông tin nông trại đã lưu."
-                        : "Nông trại: " + savedFarmName + "  •  Ngày " + savedDay + "  •  $" + savedMoney);
+                savePreviewTag.setText(savePreviewText);
                 savePreviewTag.setVisible(true);
                 savePreviewTag.setManaged(true);
             } else {

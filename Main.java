@@ -35,6 +35,7 @@ import view.screen_util.SceneRouter;
 import view.screen_util.Screens;
 import view.screen_util.ScreensLoader;
 
+import java.io.IOException;
 import java.net.URL;
 import java.util.List;
 import java.util.Properties;
@@ -248,12 +249,12 @@ public class Main extends Application implements GameLauncher {
             return;
         }
         try {
-            Properties save = SaveManager.readForContinue();
-            if (save == null) {
+            SaveManager.LoadedFarm saved = SaveManager.loadFarm();
+            if (saved == null) {
                 startNewFarm();
                 return;
             }
-            buildSession(save);
+            buildSession(saved.state());
         } catch (Exception ex) {
             ex.printStackTrace();
             Alert alert = new Alert(Alert.AlertType.ERROR);
@@ -305,26 +306,21 @@ public class Main extends Application implements GameLauncher {
     private void refreshMainMenuInfo(boolean skipSplash) {
         if (menuController == null)
             return;
-        boolean canContinue = hasSession() || SaveManager.exists();
-        String name = currentFarmName;
-        int day = 1;
-        int money = Constant.START_MONEY;
         if (hasSession()) {
-            day = gameManager.getCurrentDay();
-            money = player.getMoney();
+            menuController.updateFarmPreview(true, currentFarmName, gameManager.getCurrentDay(), player.getMoney());
         } else {
-            Properties saved = SaveManager.read();
-            if (saved == null && canContinue) {
-                name = null;
-            } else if (saved != null) {
-                name = SaveManager.readFarmName(saved);
-                this.currentFarmName = name;
-                day = Integer.parseInt(saved.getProperty("day", "1"));
-                money = Integer.parseInt(saved.getProperty("money", Integer.toString(Constant.START_MONEY)));
+            try {
+                SaveManager.LoadedFarm saved = SaveManager.loadFarm();
+                if (saved == null) {
+                    menuController.setContinueEnabled(false);
+                } else {
+                    currentFarmName = saved.name();
+                    menuController.updateFarmPreview(true, saved.name(), saved.day(), saved.money());
+                }
+            } catch (IOException unreadable) {
+                menuController.showUnavailableSave();
             }
         }
-        menuController.setContinueEnabled(canContinue);
-        menuController.updateFarmPreview(canContinue, name, day, money);
         if (skipSplash) {
             menuController.showDashboardDirectly();
         }
