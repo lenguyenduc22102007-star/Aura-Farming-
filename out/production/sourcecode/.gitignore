@@ -1,0 +1,30 @@
+# Temporary build & packaging outputs
+release/
+build_out/
+dist_jar/
+__pycache__/
+*.pyc
+
+# Raw high-res source sheets in project root (optimized sprites are tracked inside view/assets/)
+/sheet_*.png
+/bush_green.png
+/campfire_pit_unlit.png
+/fallen_log_diagonal.png
+/planter_pumpkins.png
+/post_iron_hook.png
+/rock_flat_angular.png
+/rock_large_round.png
+/rock_small_round.png
+/rock_tall_oval.png
+/signpost_wood_left.png
+/signpost_wood_right.png
+/tile_grass_base.png
+/tile_grass_detail.png
+/tile_road_earth.png
+/tile_stone_path.png
+/tool_hammer_rustic.png
+/tool_shovel_iron.png
+/tree_stump.png
+/water_trough_wood.png
+/wood_blocks_pair.png
+/wood_plank_angled.png

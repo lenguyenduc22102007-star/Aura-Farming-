@@ -3,5 +3,15 @@
     "java.project.referencedLibraries": [
         "lib/javafx/lib/**/*.jar"
     ],
+    "java.project.resourceFilters": [
+        "node_modules",
+        "\\.git",
+        "out",
+        "build_out",
+        "dist_jar",
+        "release",
+        "lib",
+        "__pycache__"
+    ],
     "java.project.explorer.showNonJavaResources": true
 }
