@@ -29,6 +29,7 @@ import javafx.scene.shape.Rectangle;
 import model.crop.Crop;
 import model.crop.GrowthState;
 import model.game_item.Item;
+import model.livestock.FarmAnimal;
 import model.player_inventory.Player;
 import model.soil.Cell;
 import model.soil.CellState;
@@ -627,8 +628,8 @@ public class InGameController {
                     }
                     demoController.fastForwardGrowthMap();
                     for (Animal a : animals) {
-                        if (a.type != 2 && a.ageDays < 5) {
-                            a.ageDays++;
+                        if (a.type != 2 && !a.state.isMature()) {
+                            a.state.fastForwardGrowth();
                             a.applySpriteScale();
                         }
                     }
@@ -1206,7 +1207,7 @@ public class InGameController {
         }
         for (int i = 0; i < animals.size(); i++) {
             Animal a = animals.get(i);
-            p.setProperty("animal." + i, a.type + "," + a.x + "," + a.y + "," + a.ageDays + "," + a.isFed + "," + a.producedToday);
+            p.setProperty("animal." + i, a.type + "," + a.x + "," + a.y + "," + a.state.getAgeDays() + "," + a.state.isFed() + "," + a.state.hasProducedToday());
         }
 
         // Lưu trạng thái các cây gỗ đã chặt & số ngày mọc lại qua SaveManager
@@ -1372,11 +1373,9 @@ public class InGameController {
                 int n = Integer.parseInt(p.getProperty("animal.count"));
                 for (int i = 0; i < n; i++) {
                     String[] f = p.getProperty("animal." + i).split(",");
-                    Animal a = new Animal(Double.parseDouble(f[1]), Double.parseDouble(f[2]), Integer.parseInt(f[0]));
-                    a.ageDays = Integer.parseInt(f[3]);
-                    a.applySpriteScale();
-                    if (Boolean.parseBoolean(f[4])) a.feed();
-                    a.producedToday = f.length > 5 && Boolean.parseBoolean(f[5]);
+                    FarmAnimal state = new FarmAnimal(Integer.parseInt(f[3]), Boolean.parseBoolean(f[4]),
+                            f.length > 5 && Boolean.parseBoolean(f[5]));
+                    Animal a = new Animal(Double.parseDouble(f[1]), Double.parseDouble(f[2]), Integer.parseInt(f[0]), state);
                     animals.add(a);
                     if (entityPane != null) entityPane.getChildren().add(a.view);
                 }
@@ -1420,7 +1419,7 @@ public class InGameController {
         if (curTool instanceof Hand) {
             Animal toHarvest = null;
             for (Animal a : animals) {
-                if (a.ageDays >= 5 && a.type != 2) {
+                if (a.state.isMature() && a.type != 2) {
                     javafx.geometry.Rectangle2D aRect = new javafx.geometry.Rectangle2D(a.x - 15, a.y - 15, 60, 60);
                     if (hitBox.intersects(aRect)) {
                         toHarvest = a;
@@ -1453,18 +1452,18 @@ public class InGameController {
         // 2. Kiểm tra cho thú ăn hoặc vuốt ve thu sản phẩm nếu chưa trưởng thành (ageDays < 5)
         Animal toFeed = null;
         for (Animal a : animals) {
-            if (a.ageDays < 5 && a.type != 2) {
+            if (!a.state.isMature() && a.type != 2) {
                 javafx.geometry.Rectangle2D aRect = new javafx.geometry.Rectangle2D(a.x - 18, a.y - 18, 66, 66);
                 if (hitBox.intersects(aRect)) {
                     toFeed = a;
-                    if (!a.isFed) break;
+                    if (!a.state.isFed()) break;
                 }
             }
         }
         if (toFeed != null) {
             String aName = toFeed.getAnimalName();
             model.game_item.Item feedItem = findAvailableFeedItem(toFeed.type);
-            if (!toFeed.isFed && feedItem != null && player.getInventory().getItemCount(feedItem) >= 1) {
+            if (!toFeed.state.isFed() && feedItem != null && player.getInventory().getItemCount(feedItem) >= 1) {
                 player.getInventory().removeItem(feedItem, 1);
                 toFeed.feed();
                 revertBagToolIfEmpty();
@@ -1472,8 +1471,8 @@ public class InGameController {
                     particleSystem.spawnHeartBurst(toFeed.x + 18, toFeed.y - 6);
                 }
                 view.fx.SoundHook.playHeart();
-                notify("Đã cho " + aName + " ăn " + feedItem.getName() + "! (Tiến độ: Ngày " + toFeed.ageDays + "/5 - Mai sẽ lớn thêm)");
-            } else if (!toFeed.isFed) {
+                notify("Đã cho " + aName + " ăn " + feedItem.getName() + "! (Tiến độ: Ngày " + toFeed.state.getAgeDays() + "/5 - Mai sẽ lớn thêm)");
+            } else if (!toFeed.state.isFed()) {
                 model.game_item.Item rawCrop = null;
                 for (model.game_item.Item item : player.getInventory().getItems().keySet()) {
                     if (item instanceof model.game_item.HarvestedCropItem && player.getInventory().getItemCount(item) > 0) {
@@ -1489,7 +1488,7 @@ public class InGameController {
                         particleSystem.spawnHeartBurst(toFeed.x + 18, toFeed.y - 6);
                     }
                     view.fx.SoundHook.playHeart();
-                    notify("Đã cho " + aName + " ăn bằng " + rawCrop.getName() + "! (Tiến độ: Ngày " + toFeed.ageDays + "/5)");
+                    notify("Đã cho " + aName + " ăn bằng " + rawCrop.getName() + "! (Tiến độ: Ngày " + toFeed.state.getAgeDays() + "/5)");
                 } else {
                     // Vuốt ve thú khi không có thức ăn -> vẫn bật tim thân thiện
                     if (curTool instanceof Hand && particleSystem != null) {
@@ -1504,14 +1503,14 @@ public class InGameController {
                     particleSystem.spawnHeartBurst(toFeed.x + 18, toFeed.y - 6);
                 }
                 view.fx.SoundHook.playHeart();
-                if (curTool instanceof Hand && !toFeed.producedToday) {
-                    toFeed.producedToday = true;
+                if (curTool instanceof Hand && toFeed.state.canCollectProduct()) {
                     final Animal harvestedAnimal = toFeed;
                     final String harvestedName = aName;
                     model.game_item.AnimalProductItem prod = model.game_item.AnimalProductItem.forAnimalType(harvestedAnimal.type);
                     boolean isLowPick = (harvestedAnimal.type == 0 || harvestedAnimal.type == 3); // Nhặt Trứng gà / Nấm Truffle dưới đất
                     if (isLowPick) {
                         startPickAnimation(false, harvestedAnimal.x + 18, harvestedAnimal.y + 12, null, () -> {
+                            if (!harvestedAnimal.state.collectProduct()) return;
                             player.getInventory().addItem(prod, 1);
                             view.fx.SoundHook.playPickup();
                             spawnFloatingText("+1 " + prod.getName(), Color.rgb(166, 255, 146));
@@ -1519,7 +1518,7 @@ public class InGameController {
                             notify("♥ Đã nhặt " + prod.getName() + " từ " + harvestedName + "!");
                             triggerAutosave();
                         });
-                    } else {
+                    } else if (harvestedAnimal.state.collectProduct()) {
                         if (droppedItemSystem != null) {
                             droppedItemSystem.spawnDrop(prod, Assets.getShopIcon(prod), harvestedAnimal.x + 18, harvestedAnimal.y + 12, 1);
                         } else {
@@ -1530,7 +1529,7 @@ public class InGameController {
                         triggerAutosave();
                     }
                 } else {
-                    notify("♥ " + aName + " rất vui! (Ngày " + toFeed.ageDays + "/5 - Còn " + (5 - toFeed.ageDays) + " ngày để bán)");
+                    notify("♥ " + aName + " rất vui! (Ngày " + toFeed.state.getAgeDays() + "/5 - Còn " + (5 - toFeed.state.getAgeDays()) + " ngày để bán)");
                 }
             }
             rootPane.requestFocus();
@@ -3905,7 +3904,6 @@ public class InGameController {
         lastDisplayedMinute = -1;
         for (Animal a : animals) {
             a.eatTrough = null;
-            a.producedToday = false;
         }
         if (useQuickFade) {
             playDayTransitionFade();
@@ -3932,14 +3930,14 @@ public class InGameController {
             int feedCount = (feedItem != null) ? player.getInventory().getItemCount(feedItem) : 0;
             int feedNeeded = 0;
             for (Animal a : animals) { 
-                if (a.type != 2 && a.ageDays < 5 && !a.isFed) feedNeeded++; 
+                if (a.type != 2 && !a.state.isMature() && !a.state.isFed()) feedNeeded++;
             }
             
             if (feedNeeded > 0) {
                 if (feedCount >= feedNeeded) {
                     player.getInventory().removeItem(feedItem, feedNeeded);
                     for (Animal a : animals) {
-                        if (a.type != 2 && a.ageDays < 5) a.feed();
+                        if (a.type != 2 && !a.state.isMature()) a.feed();
                     }
                     notify("Người làm thuê đã cho thú ăn! (Còn " + helperDaysLeft + " ngày)");
                 } else {
@@ -3952,16 +3950,12 @@ public class InGameController {
         int grewCount = 0;
         int readyToSellCount = 0;
         for (Animal a : animals) {
-            if (a.type != 2) { // 2 là vịt trời
-                if (a.isFed) {
-                    a.ageDays++;
-                    a.isFed = false;
-                    if (a.heartEmoji != null) a.heartEmoji.setVisible(false);
-                    a.applySpriteScale();
-                    grewCount++;
-                    if (a.ageDays >= 5) {
-                        readyToSellCount++;
-                    }
+            if (a.type != 2 && a.state.advanceDay()) {
+                if (a.heartEmoji != null) a.heartEmoji.setVisible(false);
+                a.applySpriteScale();
+                grewCount++;
+                if (a.state.isMature()) {
+                    readyToSellCount++;
                 }
             }
         }
@@ -8695,7 +8689,7 @@ void style() {
     }
 
     private boolean needsFeeding(Animal a) {
-        return a.type != 2 && a.ageDays < 5 && !a.isFed;
+        return a.type != 2 && !a.state.isMature() && !a.state.isFed();
     }
 
     /** Tên các máng không đủ thức ăn cho số thú còn đói (rỗng nếu đủ). */
@@ -8906,9 +8900,7 @@ void style() {
         double speed = 0.5 + Math.random() * 0.5;
         long pauseUntil = 0;
         int type;
-        int ageDays = 0;
-        boolean isFed = false;
-        boolean producedToday = false;
+        final FarmAnimal state;
         boolean facingLeft = false;
         javafx.scene.text.Text heartEmoji;
         javafx.scene.control.Label saleBadge;
@@ -8925,6 +8917,11 @@ void style() {
         private double walkStep = Math.random() * 10.0;
 
         public Animal(double startX, double startY, int type) {
+            this(startX, startY, type, new FarmAnimal());
+        }
+
+        private Animal(double startX, double startY, int type, FarmAnimal state) {
+            this.state = state;
             if (type != 2) {
                 startX = clampToAnimalZoneX(startX, type);
                 startY = clampToAnimalZoneY(startY, type);
@@ -8979,7 +8976,7 @@ void style() {
                 // Biểu tượng tim khi được cho ăn
                 heartEmoji = new javafx.scene.text.Text("❤️");
                 heartEmoji.setStyle("-fx-font-size: 14px; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.4), 3, 0, 0, 1);");
-                heartEmoji.setVisible(false);
+                heartEmoji.setVisible(state.isFed());
                 heartEmoji.setManaged(false);
                 heartEmoji.setX(spriteWidth / 2.0 - 7);
                 view.getChildren().add(heartEmoji);
@@ -9346,7 +9343,7 @@ void style() {
             // Ngày 0 (con non): 0.65
             // Mỗi ngày ăn no tăng +0.15 scale
             // Ngày 5 trở đi: 1.40 (trưởng thành tối đa)
-            return 0.65 + (Math.min(ageDays, 5) * 0.15);
+            return 0.65 + (Math.min(state.getAgeDays(), FarmAnimal.MATURITY_DAYS) * 0.15);
         }
 
         public int getSellPrice() {
@@ -9391,16 +9388,16 @@ void style() {
             badgeBaseY = - spriteHeight * (s - 1.0) - 16;
             if (saleBadge != null) {
                 saleBadge.setLayoutY(badgeBaseY);
-                saleBadge.setVisible(ageDays >= 5);
+                saleBadge.setVisible(state.isMature());
             }
             if (heartEmoji != null) {
-                heartEmoji.setY(badgeBaseY + (ageDays >= 5 ? -14 : 0));
+                heartEmoji.setY(badgeBaseY + (state.isMature() ? -14 : 0));
             }
         }
 
         public void feed() {
-            if (!isFed) {
-                isFed = true;
+            if (!state.isFed()) {
+                state.feed();
                 if (heartEmoji != null) heartEmoji.setVisible(true);
             }
         }
