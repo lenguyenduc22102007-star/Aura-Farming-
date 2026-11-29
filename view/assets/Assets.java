@@ -152,6 +152,10 @@ public class Assets {
     public static Image MINE_STONE_SCATTER;
     public static Image MINE_CART;
 
+    // UI MENU CHÍNH PIXEL ART (/view/assets/ui/)
+    public static Image MENU_BG_CLEAN;
+    public static Image LOGO_SMART_FARM;
+
     // ANIMAL SPRITES
     public static Image PIG_SPRITE;
     public static Image COW_SPRITE;
@@ -485,6 +489,8 @@ public class Assets {
         OBJ_FALLEN_LOG_HORIZONTAL = loadSpriteStripWhiteBg("/view/assets/objects_new/fallen_log_horizontal.png", 0.0);
         OBJ_CAMPFIRE_PIT_UNLIT    = loadSpriteStripWhiteBg("/view/assets/objects_new/campfire_pit_unlit.png",    0.0);
         OBJ_SIGNPOST_WOOD_LEFT    = loadSpriteStripWhiteBg("/view/assets/objects_new/signpost_wood_left.png",    0.72);
+        MENU_BG_CLEAN             = safeLoadPixelImage("/view/assets/ui/menu_bg_clean.png", 0, 0);
+        LOGO_SMART_FARM           = loadSpriteStripWhiteBg("/view/assets/ui/logo_smart_farm.png", -1.0);
         MINE_ENTRANCE             = safeLoadPixelImage("/view/assets/objects_new/mine_entrance.png", 0, 0);
         MINE_CAVE_MAP             = safeLoadPixelImage("/view/assets/mine_cave_map.png", 0, 0);
         ORE_ROCK_IMAGE            = safeLoadPixelImage("/view/assets/tiled/objects/ore_rock.png", 0, 0);
@@ -1638,14 +1644,18 @@ public class Assets {
         if (maxX < minX || maxY < minY) return null;
         int cw = maxX - minX + 1;
         int ch = maxY - minY + 1;
-        // Bước 4: Thêm viền tiếp đất 2D pixel phẳng (1-2 game pixel, không blur, không DropShadow 3D) sát ngay cạnh đáy tiếp xúc mặt đất
-        int padB = Math.max(4, Math.min(8, ch / 24));
+        // Bước 4: Thêm viền tiếp đất 2D pixel phẳng (bỏ qua nếu groundThresholdRatio < 0, ví dụ logo UI)
+        boolean addGroundSeam = groundThresholdRatio >= 0.0;
+        int padB = addGroundSeam ? Math.max(4, Math.min(8, ch / 24)) : 0;
         WritableImage out = new WritableImage(cw, ch + padB);
         PixelWriter pw = out.getPixelWriter();
         for (int y = 0; y < ch; y++) {
             for (int x = 0; x < cw; x++) {
                 pw.setArgb(x, y, pixels[(minY + y) * w + (minX + x)]);
             }
+        }
+        if (!addGroundSeam) {
+            return out;
         }
         int minGroundY = (int) Math.floor(ch * Math.max(0.0, Math.min(0.95, groundThresholdRatio)));
         int halfPad = Math.max(1, padB / 2);

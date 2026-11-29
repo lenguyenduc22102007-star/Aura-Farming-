@@ -5,27 +5,36 @@
 
 <StackPane fx:id="rootStack" prefHeight="720.0" prefWidth="1280.0"
            maxWidth="Infinity" maxHeight="Infinity"
-           style="-fx-background-color: #0E8AA8;"
+           style="-fx-background-color: #1A120C;"
            xmlns="http://javafx.com/javafx/17.0.12"
            xmlns:fx="http://javafx.com/fxml/1"
            fx:controller="view.screen_controller.MainMenuController">
     <children>
-        <!-- 1. Toàn cảnh nông trại 2D Pixel Art động (tự động scale phủ kín mọi kích thước cửa sổ) -->
-        <Pane fx:id="sceneryLayer" prefHeight="720.0" prefWidth="1280.0" maxWidth="Infinity" maxHeight="Infinity" />
+        <!-- 1. Lớp nền Pixel Art sạch (menu_bg_clean.png) co giãn phủ kín cửa sổ giữ đúng tỷ lệ -->
+        <Pane fx:id="bgLayer" prefHeight="720.0" prefWidth="1280.0" maxWidth="Infinity" maxHeight="Infinity" />
 
-        <!-- 2. Giao diện Menu Chính (Bảng gỗ 7 nút trái + Hồ sơ & Bảng tin phải) -->
-        <AnchorPane fx:id="dashboardLayer" prefHeight="720.0" prefWidth="1280.0" maxWidth="Infinity" maxHeight="Infinity" visible="false" opacity="0.0" />
+        <!-- 2. Lớp phủ tối rất nhẹ (~18%) chỉ hiện ở Phần 2 (MAIN_ACTIONS) để tăng tương phản cho cụm nút -->
+        <Rectangle fx:id="dimScrim" width="1280.0" height="720.0"
+                   fill="rgba(12, 9, 6, 0.20)" mouseTransparent="true" opacity="0.0" visible="false" />
 
-        <!-- 3. Màn hình Tiêu đề mở đầu (Logo 3D SMART FARM + Nhấn Enter/Click) -->
-        <StackPane fx:id="splashLayer" prefHeight="720.0" prefWidth="1280.0" maxWidth="Infinity" maxHeight="Infinity" />
+        <!-- 3. Lớp Phần 1 (TITLE_INTRO): Nút "BẮT ĐẦU CHƠI" + dòng nhắc nhấp nháy -->
+        <StackPane fx:id="introLayer" prefHeight="720.0" prefWidth="1280.0" maxWidth="Infinity" maxHeight="Infinity" />
 
-        <!-- 4. Lớp hộp thoại phụ (Tạo tên nông trại / Tìm / Tùy chỉnh / Cài đặt / Thêm) -->
-        <StackPane fx:id="modalOverlayLayer" prefHeight="720.0" prefWidth="1280.0" maxWidth="Infinity" maxHeight="Infinity"
-                   style="-fx-background-color: rgba(14, 18, 22, 0.64);"
+        <!-- 4. Lớp Phần 2 (MAIN_ACTIONS): Cụm 4 nút chính căn giữa + nút Quay lại góc trên trái -->
+        <StackPane fx:id="actionsLayer" prefHeight="720.0" prefWidth="1280.0" maxWidth="Infinity" maxHeight="Infinity"
                    visible="false" opacity="0.0" />
 
-        <!-- 5. Màn đen chuyển cảnh FadeOut 0.8s (bind theo kích thước cửa sổ) -->
+        <!-- 5. Lớp Logo chung (logo_smart_farm.png đã tách nền trắng + auto-crop) chuyển động mượt giữa 2 trạng thái -->
+        <StackPane fx:id="logoLayer" prefHeight="720.0" prefWidth="1280.0" maxWidth="Infinity" maxHeight="Infinity"
+                   mouseTransparent="true" />
+
+        <!-- 6. Lớp hộp thoại phụ (Tạo nông trại mới / Cài đặt âm lượng & hiển thị) -->
+        <StackPane fx:id="modalOverlayLayer" prefHeight="720.0" prefWidth="1280.0" maxWidth="Infinity" maxHeight="Infinity"
+                   style="-fx-background-color: rgba(12, 10, 8, 0.62);"
+                   visible="false" opacity="0.0" />
+
+        <!-- 7. Màn tối chuyển cảnh vào game -->
         <Rectangle fx:id="transitionCurtain" width="1280.0" height="720.0"
-                   fill="#06080C" mouseTransparent="true" visible="false" opacity="0.0" />
+                   fill="#080604" mouseTransparent="true" visible="false" opacity="0.0" />
     </children>
 </StackPane>
