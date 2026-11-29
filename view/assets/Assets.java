@@ -267,9 +267,6 @@ public class Assets {
         RICE_STAGES      = loadCropStages("rice");
 
         // TILES & BUILDINGS
-        GRASS_TILE   = safeLoadImage("/view/assets/grass_tile.png");
-        PATH_TILE    = safeLoadImage("/view/assets/path_tile.png");
-        DIRT_TILE    = safeLoadImage("/view/assets/dirt_tile.png");
         // Bộ 4 tile nền pixel-art mới (/view/assets/tiles_new/, macro-tile 128x128 chia 2x2 ô 64x64 sắc nét smooth=false)
         int macroSize = utils.Constant.CELL_SIZE * 2;
         TILE_GRASS_BASE   = safeLoadPixelImage("/view/assets/tiles_new/tile_grass_base.png",   macroSize, macroSize);
@@ -281,9 +278,9 @@ public class Assets {
         TILE_STONE_PATH_QUAD   = sliceMacroTile2x2(TILE_STONE_PATH,   utils.Constant.CELL_SIZE);
         TILE_ROAD_EARTH_QUAD   = sliceMacroTile2x2(TILE_ROAD_EARTH,   utils.Constant.CELL_SIZE);
         ROAD_AUTOTILE_CACHE.clear();
-        if (TILE_GRASS_BASE_QUAD != null) GRASS_TILE = TILE_GRASS_BASE_QUAD[0][0];
-        if (TILE_STONE_PATH_QUAD != null) PATH_TILE  = TILE_STONE_PATH_QUAD[0][0];
-        if (TILE_ROAD_EARTH_QUAD != null) DIRT_TILE  = TILE_ROAD_EARTH_QUAD[0][0];
+        GRASS_TILE = (TILE_GRASS_BASE_QUAD != null) ? TILE_GRASS_BASE_QUAD[0][0] : safeLoadImage("/view/assets/grass_tile.png");
+        PATH_TILE  = (TILE_STONE_PATH_QUAD != null) ? TILE_STONE_PATH_QUAD[0][0] : safeLoadImage("/view/assets/path_tile.png");
+        DIRT_TILE  = (TILE_ROAD_EARTH_QUAD != null) ? TILE_ROAD_EARTH_QUAD[0][0] : safeLoadImage("/view/assets/dirt_tile.png");
         HOUSE_TILE   = safeLoadImage("/view/assets/house_tile.png");
         FACTORY_TILE = safeLoadImage("/view/assets/factory_tile.png");
         TOWER_TILE   = safeLoadImage("/view/assets/tower_tile.png");
