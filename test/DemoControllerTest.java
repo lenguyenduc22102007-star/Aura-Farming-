@@ -7,6 +7,7 @@ import model.game_item.TomatoSeed;
 import model.soil.Cell;
 import model.soil.CellState;
 import model.soil.FarmMap;
+import model.soil.TerrainType;
 import model.weather.Weather;
 import model.weather.WeatherType;
 
@@ -25,8 +26,9 @@ public class DemoControllerTest {
 
     private static Cell plantedCell(FarmMap map, int row, int col) {
         Cell cell = map.getCell(row, col);
-        cell.till();
-        cell.plantCrop(new TomatoSeed().createCrop());
+        cell.setTerrain(TerrainType.DIRT);
+        check(cell.till(), "test soil should till");
+        check(cell.plantCrop(new TomatoSeed().createCrop()), "test seed should plant");
         cell.updateMoistureAmount(100);
         cell.updateNutrientAmount(100);
         cell.updateSunlightAmount(100);
@@ -49,7 +51,10 @@ public class DemoControllerTest {
 
         FarmMap map2 = new FarmMap();
         DemoController demo2 = fresh(map2);
+        map2.getCell(0, 0).setTerrain(TerrainType.DIRT);
         demo2.tillAll();
+        check(!map2.getCell(0, 1).till() && map2.getCell(0, 1).getCellState() == CellState.UNTILLED,
+                "grass must stay untilled");
         check(map2.getCell(0, 0).getCellState() == CellState.TILLED, "tillAll tills untilled cells");
 
         FarmMap map3 = new FarmMap();

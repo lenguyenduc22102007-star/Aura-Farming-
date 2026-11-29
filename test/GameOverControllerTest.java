@@ -8,6 +8,7 @@ import model.game_item.TomatoSeed;
 import model.player_inventory.Player;
 import model.soil.Cell;
 import model.soil.FarmMap;
+import model.soil.TerrainType;
 
 import java.util.List;
 
@@ -40,8 +41,9 @@ public class GameOverControllerTest {
         noMoneyLivingCrop.deductMoney(noMoneyLivingCrop.getMoney());
         FarmMap mapWithCrop = new FarmMap();
         Cell c = mapWithCrop.getCell(0, 0);
-        c.till();
-        c.plantCrop(new TomatoSeed().createCrop());
+        c.setTerrain(TerrainType.DIRT);
+        check(c.till(), "test soil should till");
+        check(c.plantCrop(new TomatoSeed().createCrop()), "test seed should plant");
         check(broke.evaluate(noMoneyLivingCrop, mapWithCrop, 1) == GameStatus.RUNNING,
                 "a living crop can still be harvested for income");
 

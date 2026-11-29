@@ -5,6 +5,7 @@ import controller.lifecyclemanager.GameManager;
 import model.crop.*;
 import model.soil.Cell;
 import model.soil.FarmMap;
+import model.soil.TerrainType;
 
 public class FarmControllerTest {
     private static void check(boolean pass, String msg) {
@@ -15,9 +16,10 @@ public class FarmControllerTest {
 
     private static Crop plantCrop(FarmMap map) {
         Cell c = map.getCell(0, 0);
-        c.till();
+        c.setTerrain(TerrainType.DIRT);
+        check(c.till(), "test soil should till");
         Crop crop = new model.crop.Tomato();
-        c.plantCrop(crop);
+        check(c.plantCrop(crop), "test crop should plant");
         c.updateMoistureAmount(100);
         c.updateNutrientAmount(100);
         c.updateSunlightAmount(100);
