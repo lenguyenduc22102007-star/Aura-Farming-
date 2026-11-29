@@ -5,6 +5,8 @@ build_out/
 dist_jar/
 __pycache__/
 *.pyc
+.idea/
+*.iml
 
 # Raw high-res source images uploaded for asset slicing (optimized sprites are tracked inside view/assets/)
 image_up/
