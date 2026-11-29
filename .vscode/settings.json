@@ -11,7 +11,8 @@
         "dist_jar",
         "release",
         "lib",
-        "__pycache__"
+        "__pycache__",
+        "image_up"
     ],
     "java.project.explorer.showNonJavaResources": true
 }
