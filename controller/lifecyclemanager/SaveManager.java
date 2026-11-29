@@ -19,7 +19,6 @@ import model.soil.FarmMap;
 import model.weather.Weather;
 import model.weather.WeatherType;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -27,6 +26,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.ExecutorService;
@@ -51,8 +51,21 @@ public final class SaveManager {
 
     private SaveManager() {}
 
-    private static Path file() {
-        Path target = Paths.get(System.getProperty("user.home") + File.separator + "OnePieceFarm" + File.separator + "save.json");
+    private static Path currentFile() {
+        return Paths.get(System.getProperty("user.home"), "OnePieceFarm", "save.json");
+    }
+
+    private static Path legacyMarker(Path target) {
+        return target.resolveSibling("legacy-import-complete");
+    }
+
+    private static void finishLegacyImport(Path target) throws IOException {
+        Files.createDirectories(target.getParent());
+        Files.write(legacyMarker(target), new byte[0], StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+    }
+
+    private static synchronized Path fileForRead() {
+        Path target = currentFile();
         migrateLegacySaveIfNeeded(target);
         return target;
     }
@@ -62,7 +75,7 @@ public final class SaveManager {
      * ở thư mục gốc project hoặc thư mục ~/.smartfarm cũ, tự động copy sang để giữ nguyên tiến độ chơi.
      */
     private static void migrateLegacySaveIfNeeded(Path target) {
-        if (Files.isRegularFile(target)) return;
+        if (Files.exists(target) || Files.exists(legacyMarker(target))) return;
         Path[] legacyCandidates = new Path[] {
             Paths.get(System.getProperty("user.dir"), "save.json"),
             Paths.get(System.getProperty("user.dir"), "savegame.properties"),
@@ -73,6 +86,7 @@ public final class SaveManager {
                 try {
                     Files.createDirectories(target.getParent());
                     Files.copy(legacy, target, StandardCopyOption.REPLACE_EXISTING);
+                    finishLegacyImport(target);
                     System.out.println("[SaveManager] Migrated legacy save from " + legacy + " -> " + target);
                     return;
                 } catch (IOException e) {
@@ -83,14 +97,18 @@ public final class SaveManager {
     }
 
     public static boolean exists() {
-        return Files.isRegularFile(file());
+        return Files.isRegularFile(fileForRead());
     }
 
-    public static void delete() {
+    public static synchronized void delete() {
+        // Queued snapshots from this farm must be stale before the file is removed.
+        SAVE_SEQ.incrementAndGet();
+        Path target = currentFile();
         try {
-            Files.deleteIfExists(file());
-        } catch (IOException ignored) {
-            // nothing sensible to do
+            finishLegacyImport(target);
+            Files.deleteIfExists(target);
+        } catch (IOException failure) {
+            System.err.println("Could not retire farm save at " + target + ": " + failure);
         }
     }
 
@@ -157,7 +175,7 @@ public final class SaveManager {
     private static synchronized void writeInternal(Properties p, long seq) {
         // Nếu đã có bản lưu mới hơn được tạo sau snapshot này, bỏ qua bản cũ để không bao giờ ghi đè lùi dữ liệu
         if (seq < SAVE_SEQ.get()) return;
-        Path target = file();
+        Path target = currentFile();
         Path tmp = target.resolveSibling("savegame.tmp");
         try {
             Files.createDirectories(target.getParent());
@@ -183,7 +201,7 @@ public final class SaveManager {
     /** Return null only when the save file is missing. */
     public static LoadedFarm loadFarm() throws IOException {
         Properties data = new Properties();
-        try (InputStream in = Files.newInputStream(file())) {
+        try (InputStream in = Files.newInputStream(fileForRead())) {
             data.load(in);
         } catch (java.nio.file.NoSuchFileException missing) {
             return null;
