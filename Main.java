@@ -270,10 +270,7 @@ public class Main extends Application implements GameLauncher {
     public void saveGame() {
         if (!hasSession() || ingameView == null)
             return;
-        Properties p = new Properties();
-        SaveManager.captureModel(p, gameManager, player, farmMap, currentFarmName);
-        ingameView.exportViewState(p);
-        SaveManager.write(p);
+        SaveManager.write(captureSave());
     }
 
     /**
@@ -283,10 +280,15 @@ public class Main extends Application implements GameLauncher {
     public void saveGameAsync() {
         if (!hasSession() || ingameView == null)
             return;
+        SaveManager.writeAsync(captureSave());
+    }
+
+    private Properties captureSave() {
+        ingameView.collectPendingDrops();
         Properties p = new Properties();
         SaveManager.captureModel(p, gameManager, player, farmMap, currentFarmName);
         ingameView.exportViewState(p);
-        SaveManager.writeAsync(p);
+        return p;
     }
 
     @Override

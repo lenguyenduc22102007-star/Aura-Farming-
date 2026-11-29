@@ -1166,11 +1166,14 @@ public class InGameController {
         return v.getId() + "@" + (int) v.getLayoutX() + "," + (int) v.getLayoutY();
     }
 
-    /** Write everything the controller owns (position, clock, animals, cleared obstacles) into p. */
-    public void exportViewState(java.util.Properties p) {
+    public void collectPendingDrops() {
         if (droppedItemSystem != null) {
             droppedItemSystem.collectAllImmediately();
         }
+    }
+
+    /** Write everything the controller owns (position, clock, animals, cleared obstacles) into p. */
+    public void exportViewState(java.util.Properties p) {
         double saveX = (boatEntity != null && boatEntity.isLockedToBoat()) ? boatEntity.getDisembarkPlayerX() : playerX;
         double saveY = (boatEntity != null && boatEntity.isLockedToBoat()) ? boatEntity.getDisembarkPlayerY() : playerY;
         p.setProperty("view.playerX", Double.toString(saveX));
@@ -1203,7 +1206,7 @@ public class InGameController {
         }
         for (int i = 0; i < animals.size(); i++) {
             Animal a = animals.get(i);
-            p.setProperty("animal." + i, a.type + "," + a.x + "," + a.y + "," + a.ageDays + "," + a.isFed);
+            p.setProperty("animal." + i, a.type + "," + a.x + "," + a.y + "," + a.ageDays + "," + a.isFed + "," + a.producedToday);
         }
 
         // Lưu trạng thái các cây gỗ đã chặt & số ngày mọc lại qua SaveManager
@@ -1373,6 +1376,7 @@ public class InGameController {
                     a.ageDays = Integer.parseInt(f[3]);
                     a.applySpriteScale();
                     if (Boolean.parseBoolean(f[4])) a.feed();
+                    a.producedToday = f.length > 5 && Boolean.parseBoolean(f[5]);
                     animals.add(a);
                     if (entityPane != null) entityPane.getChildren().add(a.view);
                 }
