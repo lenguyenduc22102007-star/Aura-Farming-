@@ -178,16 +178,34 @@ public final class SaveManager {
     }
 
     // ----------------------------------------------------------------- read
-    /** @return the saved data, or null when there is no (readable) save. */
-    public static Properties read() {
-        if (!exists()) return null;
-        Properties p = new Properties();
+    /** Return null only when the save file is missing. */
+    public static Properties readForContinue() throws IOException {
+        Properties data = new Properties();
         try (InputStream in = Files.newInputStream(file())) {
-            p.load(in);
-        } catch (IOException e) {
+            data.load(in);
+        } catch (java.nio.file.NoSuchFileException missing) {
+            return null;
+        } catch (IllegalArgumentException malformed) {
+            throw new IOException("Tệp lưu có dữ liệu không hợp lệ.", malformed);
+        }
+        if (!VERSION.equals(data.getProperty("version"))) {
+            throw new IOException("Phiên bản tệp lưu không được hỗ trợ.");
+        }
+        try {
+            Integer.parseInt(data.getProperty("day", "1"));
+            Integer.parseInt(data.getProperty("money", "0"));
+        } catch (NumberFormatException malformed) {
+            throw new IOException("Ngày hoặc số tiền trong tệp lưu không hợp lệ.", malformed);
+        }
+        return data;
+    }
+
+    public static Properties read() {
+        try {
+            return readForContinue();
+        } catch (IOException unreadable) {
             return null;
         }
-        return VERSION.equals(p.getProperty("version")) ? p : null;
     }
 
     public static String readFarmName(Properties p) {

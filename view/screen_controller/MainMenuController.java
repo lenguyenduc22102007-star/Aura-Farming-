@@ -83,6 +83,7 @@ public final class MainMenuController {
 
     private boolean continueEnabled = false;
     private String savedFarmName = "Nông Trại Vui Vẻ";
+    private boolean previewUnavailable;
     private int savedDay = 1;
     private int savedMoney = 200;
 
@@ -193,6 +194,7 @@ public final class MainMenuController {
 
     public void updateFarmPreview(boolean hasSave, String farmName, int day, int money) {
         this.continueEnabled = hasSave;
+        previewUnavailable = hasSave && farmName == null;
         this.savedFarmName = (farmName != null && !farmName.trim().isEmpty()) ? farmName.trim() : "Nông Trại Vui Vẻ";
         this.savedDay = Math.max(1, day);
         this.savedMoney = Math.max(0, money);
@@ -349,7 +351,8 @@ public final class MainMenuController {
         }
         if (savePreviewTag != null) {
             if (canContinue) {
-                savePreviewTag.setText("Nông trại: " + savedFarmName + "  •  Ngày " + savedDay + "  •  $" + savedMoney);
+                savePreviewTag.setText(previewUnavailable ? "Không thể đọc thông tin nông trại đã lưu."
+                        : "Nông trại: " + savedFarmName + "  •  Ngày " + savedDay + "  •  $" + savedMoney);
                 savePreviewTag.setVisible(true);
                 savePreviewTag.setManaged(true);
             } else {

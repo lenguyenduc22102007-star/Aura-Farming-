@@ -41,6 +41,7 @@ import java.util.Properties;
 
 public class Main extends Application implements GameLauncher {
 
+    private boolean sessionReady;
     private SceneRouter router;
     private MainMenuController menuController;
     private PauseController pauseController;
@@ -155,6 +156,7 @@ public class Main extends Application implements GameLauncher {
      * fresh farm.
      */
     private void buildSession(Properties save) {
+        sessionReady = false;
         view.fx.SoundHook.stopMenuBgm();
         gameManager = GameManager.getInstance();
         gameManager.reset();
@@ -235,6 +237,7 @@ public class Main extends Application implements GameLauncher {
         gameOverView.init(router, this);
 
         router.show(Screens.INGAME);
+        sessionReady = true;
     }
 
     @Override
@@ -244,14 +247,14 @@ public class Main extends Application implements GameLauncher {
             router.show(Screens.INGAME);
             return;
         }
-        Properties save = SaveManager.read();
-        if (save == null) {
-            startNewFarm();
-            return;
-        }
         try {
+            Properties save = SaveManager.readForContinue();
+            if (save == null) {
+                startNewFarm();
+                return;
+            }
             buildSession(save);
-        } catch (Throwable ex) {
+        } catch (Exception ex) {
             ex.printStackTrace();
             Alert alert = new Alert(Alert.AlertType.ERROR);
             alert.setTitle("Smart Farm");
@@ -288,7 +291,7 @@ public class Main extends Application implements GameLauncher {
     @Override
     public boolean hasSession() {
         // A finished (lost) run is no longer continuable.
-        return player != null && farmMap != null
+        return sessionReady && player != null && farmMap != null
                 && gameManager != null && gameManager.getStatus() == GameStatus.RUNNING;
     }
 
@@ -311,7 +314,9 @@ public class Main extends Application implements GameLauncher {
             money = player.getMoney();
         } else {
             Properties saved = SaveManager.read();
-            if (saved != null) {
+            if (saved == null && canContinue) {
+                name = null;
+            } else if (saved != null) {
                 name = SaveManager.readFarmName(saved);
                 this.currentFarmName = name;
                 day = Integer.parseInt(saved.getProperty("day", "1"));
