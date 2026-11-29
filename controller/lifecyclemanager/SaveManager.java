@@ -21,12 +21,8 @@ import model.weather.WeatherType;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.ExecutorService;
@@ -51,49 +47,8 @@ public final class SaveManager {
 
     private SaveManager() {}
 
-    private static Path currentFile() {
-        return Paths.get(System.getProperty("user.home"), "OnePieceFarm", "save.json");
-    }
-
-    private static Path legacyMarker(Path target) {
-        return target.resolveSibling("legacy-import-complete");
-    }
-
-    private static void finishLegacyImport(Path target) throws IOException {
-        Files.createDirectories(target.getParent());
-        Files.write(legacyMarker(target), new byte[0], StandardOpenOption.CREATE, StandardOpenOption.WRITE);
-    }
-
     private static synchronized Path fileForRead() {
-        Path target = currentFile();
-        migrateLegacySaveIfNeeded(target);
-        return target;
-    }
-
-    /**
-     * Nếu chưa có file save trong %USERPROFILE%/OnePieceFarm/save.json nhưng tồn tại file save cũ
-     * ở thư mục gốc project hoặc thư mục ~/.smartfarm cũ, tự động copy sang để giữ nguyên tiến độ chơi.
-     */
-    private static void migrateLegacySaveIfNeeded(Path target) {
-        if (Files.exists(target) || Files.exists(legacyMarker(target))) return;
-        Path[] legacyCandidates = new Path[] {
-            Paths.get(System.getProperty("user.dir"), "save.json"),
-            Paths.get(System.getProperty("user.dir"), "savegame.properties"),
-            Paths.get(System.getProperty("user.home"), ".smartfarm", "savegame.properties")
-        };
-        for (Path legacy : legacyCandidates) {
-            if (Files.isRegularFile(legacy)) {
-                try {
-                    Files.createDirectories(target.getParent());
-                    Files.copy(legacy, target, StandardCopyOption.REPLACE_EXISTING);
-                    finishLegacyImport(target);
-                    System.out.println("[SaveManager] Migrated legacy save from " + legacy + " -> " + target);
-                    return;
-                } catch (IOException e) {
-                    System.err.println("[SaveManager] Could not migrate legacy save: " + e);
-                }
-            }
-        }
+        return FarmSaveFiles.fileForRead();
     }
 
     public static boolean exists() {
@@ -103,13 +58,7 @@ public final class SaveManager {
     public static synchronized void delete() {
         // Queued snapshots from this farm must be stale before the file is removed.
         SAVE_SEQ.incrementAndGet();
-        Path target = currentFile();
-        try {
-            finishLegacyImport(target);
-            Files.deleteIfExists(target);
-        } catch (IOException failure) {
-            System.err.println("Could not retire farm save at " + target + ": " + failure);
-        }
+        FarmSaveFiles.retire();
     }
 
     // ---------------------------------------------------------------- write
@@ -175,17 +124,7 @@ public final class SaveManager {
     private static synchronized void writeInternal(Properties p, long seq) {
         // Nếu đã có bản lưu mới hơn được tạo sau snapshot này, bỏ qua bản cũ để không bao giờ ghi đè lùi dữ liệu
         if (seq < SAVE_SEQ.get()) return;
-        Path target = currentFile();
-        Path tmp = target.resolveSibling("savegame.tmp");
-        try {
-            Files.createDirectories(target.getParent());
-            try (OutputStream out = Files.newOutputStream(tmp)) {
-                p.store(out, "Smart Farm save");
-            }
-            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
-            System.err.println("Could not save game: " + e);
-        }
+        FarmSaveFiles.write(p);
     }
 
     /** Ghi file save trên luồng nền riêng để không bao giờ gây khựng khung hình khi đang chơi. */
