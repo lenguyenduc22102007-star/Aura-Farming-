@@ -18,8 +18,8 @@ public class FishingJournalTest {
         FishingJournal journal = new FishingJournal();
 
         // Cùng loài hai lần: 32,5 cm rồi 20 cm -> số lần = 2, kỷ lục giữ 32,5 cm (không giảm).
-        journal.recordCatch("CA_RO", 32.5);
-        journal.recordCatch("CA_RO", 20.0);
+        if (!journal.recordCatch("CA_RO", 32.5)) throw new AssertionError("Lần bắt đầu tiên phải lập kỷ lục");
+        if (journal.recordCatch("CA_RO", 20.0)) throw new AssertionError("Cá nhỏ hơn kỷ lục");
         check(2, journal.getCount("CA_RO"), "CA_RO: số lần bắt phải là 2");
         check(32.5, journal.getMaxCm("CA_RO"), "CA_RO: kỷ lục phải giữ 32,5 cm");
 
@@ -43,6 +43,12 @@ public class FishingJournalTest {
         check(32.5, restored.getMaxCm("CA_RO"), "khôi phục: CA_RO kỷ lục 32,5 cm");
         check(1, restored.getCount("CA_CHEP"), "khôi phục: CA_CHEP số lần (độc lập)");
         check(25.0, restored.getMaxCm("CA_CHEP"), "khôi phục: CA_CHEP kỷ lục 25 cm");
+
+        if (restored.recordCatch("CA_RO", 32.5)) throw new AssertionError("Bằng kỷ lục cũ");
+        if (!restored.recordCatch("CA_RO", 36.0)) throw new AssertionError("Phải vượt kỷ lục cũ");
+        check(4, restored.getCount("CA_RO"), "số lần bắt sau khi tải lại");
+        check(36.0, restored.getMaxCm("CA_RO"), "kỷ lục mới sau khi tải lại");
+        check(5, restored.totalCaught(), "tổng số cá của cả hai loài");
 
         // Bản lưu cũ chưa có dữ liệu Sổ Cá vẫn mở được, sổ trống, không ném ngoại lệ.
         FishingJournal legacy = new FishingJournal();

@@ -1,126 +1,81 @@
 package model;
 
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
 
-/**
- * Sổ Cá: tổng hợp số lần bắt và kỷ lục kích thước lớn nhất của từng loài cá
- * trong phiên chơi.
- * <p>
- * Lớp thuần thuỷ thuộc {@code model}: không phụ thuộc JavaFX, dùng {@link String}
- * làm định danh especie (tên hằng số {@linkplain model.game_item.FishSpecies#name()
- * enum} → ổn định giữa các phiên, không bị ảnh hưởng nếu tên hiển thị của cá
- * sau này được thay đổi/localization). Nhiệm vụ ghi nhận thuộc
- * {@link #recordCatch(String, double)}; giao diện chỉ đọc và hiển thị kết quả
- * qua {@link #getCount}, {@link #getMaxCm}, {@link #totalCaught}.
- */
+/** Lưu số lần bắt và kỷ lục chiều dài theo mã loài cá. */
 public class FishingJournal {
+    private record CatchStats(int count, double maxCm) {}
+    private static final CatchStats EMPTY = new CatchStats(0, 0.0);
 
-    private final Map<String, Integer> caughtCounts = new HashMap<>();
-    private final Map<String, Double> maxCm = new HashMap<>();
+    private final Map<String, CatchStats> statsBySpecies = new HashMap<>();
 
-    /** Ghi nhận vừa bắt một con cá của especie (sizeCm tính bằng cm). */
-    public void recordCatch(String speciesId, double sizeCm) {
+    /** Ghi nhận một lần bắt. Trả về true nếu chiều dài vượt kỷ lục của loài. */
+    public boolean recordCatch(String speciesId, double sizeCm) {
         if (speciesId == null || speciesId.isEmpty()) {
             throw new IllegalArgumentException("speciesId must not be null or empty");
         }
-        caughtCounts.merge(speciesId, 1, Integer::sum);
-        double previous = maxCm.getOrDefault(speciesId, 0.0);
-        if (sizeCm > previous) {
-            maxCm.put(speciesId, sizeCm);
-        }
+        CatchStats previous = statsBySpecies.getOrDefault(speciesId, EMPTY);
+        boolean isNewRecord = sizeCm > previous.maxCm();
+        double maxCm = isNewRecord ? sizeCm : previous.maxCm();
+        statsBySpecies.put(speciesId, new CatchStats(previous.count() + 1, maxCm));
+        return isNewRecord;
     }
 
-    /** Số lần đã bắt của especie. */
     public int getCount(String speciesId) {
-        return caughtCounts.getOrDefault(key(speciesId), 0);
+        return statsBySpecies.getOrDefault(speciesId, EMPTY).count();
     }
 
-    /** Kỷ lục kích thước lớn nhất (cm) đã câu được của especie (0 nếu chưa câu). */
     public double getMaxCm(String speciesId) {
-        return maxCm.getOrDefault(key(speciesId), 0.0);
+        return statsBySpecies.getOrDefault(speciesId, EMPTY).maxCm();
     }
 
-    /** Tổng số cá đã câu của mọi especie. */
     public int totalCaught() {
         int total = 0;
-        for (int count : caughtCounts.values()) {
-            total += count;
+        for (CatchStats stats : statsBySpecies.values()) {
+            total += stats.count();
         }
         return total;
     }
 
-    /** Bản sao không thể thay đổi của bảng số lần bắt theo especie. */
-    public Map<String, Integer> getCaughtCounts() {
-        return Collections.unmodifiableMap(new HashMap<>(caughtCounts));
-    }
+    public void writeTo(Properties save) {
+        if (save == null) return;
 
-    /** Bản sao không thể thay đổi của bảng kỷ lục kích thước theo especie. */
-    public Map<String, Double> getMaxCm() {
-        return Collections.unmodifiableMap(new HashMap<>(maxCm));
-    }
-
-    /**
-     * Ghi toàn bộ sổ cá vào {@code p} theo định dạng
-     * {@code journal.count, journal.i.species/count/maxCm} — dùng chung cho
-     * snapshot lưu/tải ({@link controller.lifecyclemanager.SaveManager}).
-     */
-    public void writeTo(Properties p) {
-        if (p == null) {
-            return;
-        }
-        p.setProperty("journal.count", Integer.toString(caughtCounts.size()));
-        int i = 0;
-        for (Map.Entry<String, Integer> e : caughtCounts.entrySet()) {
-            String id = e.getKey();
-            p.setProperty("journal." + i + ".species", id);
-            p.setProperty("journal." + i + ".count", Integer.toString(e.getValue()));
-            p.setProperty("journal." + i + ".maxCm", Double.toString(maxCm.getOrDefault(id, 0.0)));
-            i++;
+        save.setProperty("journal.count", Integer.toString(statsBySpecies.size()));
+        int index = 0;
+        for (var entry : statsBySpecies.entrySet()) {
+            String prefix = "journal." + index++ + ".";
+            CatchStats stats = entry.getValue();
+            save.setProperty(prefix + "species", entry.getKey());
+            save.setProperty(prefix + "count", Integer.toString(stats.count()));
+            save.setProperty(prefix + "maxCm", Double.toString(stats.maxCm()));
         }
     }
 
-    /**
-     * Đọc sổ cá từ {@code p}. Thiếu khóa {@code journal.count} (bản lưu cũ chưa
-     * có dữ liệu Sổ Cá) → sổ trống, không ném ngoại lệ; bỏ qua mục especie bị hỏng.
-     */
-    public void readFrom(Properties p) {
-        caughtCounts.clear();
-        maxCm.clear();
-        if (p == null) {
-            return;
-        }
-        String raw = p.getProperty("journal.count");
-        if (raw == null || raw.isEmpty()) {
-            return;
-        }
-        int n;
+    /** Bản lưu cũ thiếu dữ liệu Sổ Cá sẽ mở với sổ trống. */
+    public void readFrom(Properties save) {
+        statsBySpecies.clear();
+        if (save == null) return;
+
+        int entries;
         try {
-            n = Integer.parseInt(raw);
-        } catch (NumberFormatException ignored) {
+            entries = Integer.parseInt(save.getProperty("journal.count", "0"));
+        } catch (NumberFormatException invalidCount) {
             return;
         }
-        for (int i = 0; i < n; i++) {
-            String id = p.getProperty("journal." + i + ".species");
-            if (id == null || id.isEmpty()) {
-                continue;
-            }
-            int count = 0;
-            double record = 0.0;
-            try {
-                count = Integer.parseInt(p.getProperty("journal." + i + ".count", "0"));
-                record = Double.parseDouble(p.getProperty("journal." + i + ".maxCm", "0.0"));
-            } catch (NumberFormatException ignored) {
-                continue;
-            }
-            caughtCounts.put(id, count);
-            maxCm.put(id, record);
-        }
-    }
+        for (int index = 0; index < entries; index++) {
+            String prefix = "journal." + index + ".";
+            String speciesId = save.getProperty(prefix + "species");
+            if (speciesId == null || speciesId.isEmpty()) continue;
 
-    private static String key(String speciesId) {
-        return speciesId == null ? "" : speciesId;
+            try {
+                int count = Integer.parseInt(save.getProperty(prefix + "count", "0"));
+                double maxCm = Double.parseDouble(save.getProperty(prefix + "maxCm", "0.0"));
+                statsBySpecies.put(speciesId, new CatchStats(count, maxCm));
+            } catch (NumberFormatException invalidEntry) {
+                // Bỏ qua loài có dữ liệu hỏng và tiếp tục đọc các loài còn lại.
+            }
+        }
     }
 }

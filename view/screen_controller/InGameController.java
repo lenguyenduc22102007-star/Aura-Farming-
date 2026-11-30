@@ -3540,9 +3540,7 @@ public class InGameController {
         fishingGame = new view.river.FishingGame(boatEntity, fishShadows, riverFlow, new view.river.FishingGame.FishingCallbacks() {
             @Override
             public void onFishCaught(model.game_item.FishSpecies species, double sizeCm, boolean isCrown, int rewardMoney, int shadowSize) {
-                double previousMax = fishJournal.getMaxCm(species.name());
-                fishJournal.recordCatch(species.name(), sizeCm);
-                boolean isNewRecord = sizeCm > previousMax;
+                boolean isNewRecord = fishJournal.recordCatch(species.name(), sizeCm);
 
                 if (player != null) {
                     player.getInventory().addItem(model.game_item.FishItem.fromSpecies(species), 1);
