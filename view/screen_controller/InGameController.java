@@ -14,6 +14,7 @@ import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
@@ -1610,17 +1611,17 @@ public class InGameController {
                             : Math.min(0.05, Math.max(0.001, (now - lastAnimNanos) / 1_000_000_000.0));
                     lastAnimNanos = now;
                     animTimeSec += dtSec;
-                    long delta = (long) Math.round(dtSec * 1000.0);
                     lastFrameTime = System.currentTimeMillis();
 
-                    if (rootPane.getParent() == null) {
+                    if (rootPane.getParent() == null || sleepTransitionRunning || mineTransitionRunning) {
                         return;
                     }
                     // Dây chuyền Nhà Máy luôn chạy ngầm theo thời gian thực ngay cả khi người chơi đang làm việc ngoài đồng (hoặc mở Sổ Quản Lý)
-                    if (activeFactoryView == null && !sleepTransitionRunning && !mineTransitionRunning) {
+                    if (activeFactoryView == null) {
                         factoryManager.update(dtSec);
                     }
-                    if (!router.hasOverlay() && !sleepTransitionRunning && !mineTransitionRunning) {
+                    Node overlay = router.getCurrentOverlay();
+                    if (overlay == null) {
                         updatePlayerPosition(dtSec, animTimeSec);
                         updateRainEffect(dtSec);
                         updateFestivalEffectsAndCheckReward(dtSec);
@@ -1662,23 +1663,11 @@ public class InGameController {
                             weatherTintRect.setFill(currentWeatherTint);
                         }
                         
-                        // Chu kỳ 24 giờ liên tục: nếu không ngủ, đồng hồ chạy qua 24:00 -> 00:00 sang ngày hôm sau tự nhiên, không skip giờ
-                        elapsedTimeInDay += delta;
-                        if (elapsedTimeInDay >= DAY_DURATION_MS) {
-                            elapsedTimeInDay %= DAY_DURATION_MS;
-                            advanceDayCore(false, false);
-                        }
-                        // Nội suy mượt màu đêm/bình minh/sáng/trưa/chiều/tối mỗi frame
-                        if (timeOverlayRect != null) {
-                            double progress = (double) elapsedTimeInDay / DAY_DURATION_MS;
-                            Color targetTime = getTimeOverlayColor(progress);
-                            currentTimeTint = currentTimeTint.interpolate(targetTime, Math.min(1.0, dtSec * 5.0));
-                            timeOverlayRect.setFill(currentTimeTint);
-                        }
-                        updateTimeDisplay();
-                        updateFeedingSchedule();
                         updateFlagsAnimation(dtSec);
+                    } else if (!(overlay instanceof view.ui.CasinoOverlay) && !(overlay instanceof view.ui.FactoryView)) {
+                        return;
                     }
+                    advanceWorldClock(dtSec);
                 } catch (Exception e) {
                     System.err.println("EXCEPTION IN ANIMATION TIMER:");
                     e.printStackTrace();
@@ -1686,6 +1675,22 @@ public class InGameController {
             }
         };
         gameLoop.start();
+    }
+
+    private void advanceWorldClock(double dtSec) {
+        elapsedTimeInDay += Math.round(dtSec * 1000.0);
+        if (elapsedTimeInDay >= DAY_DURATION_MS) {
+            elapsedTimeInDay %= DAY_DURATION_MS;
+            advanceDayCore(false, false);
+        }
+        if (timeOverlayRect != null) {
+            double progress = (double) elapsedTimeInDay / DAY_DURATION_MS;
+            Color targetTime = getTimeOverlayColor(progress);
+            currentTimeTint = currentTimeTint.interpolate(targetTime, Math.min(1.0, dtSec * 5.0));
+            timeOverlayRect.setFill(currentTimeTint);
+        }
+        updateTimeDisplay();
+        updateFeedingSchedule();
     }
 
     private int lastDisplayedMinute = -1;

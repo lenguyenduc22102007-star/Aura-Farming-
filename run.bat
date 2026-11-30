@@ -34,7 +34,7 @@ if /i "%~1"=="--test" goto tests
 exit /b %errorlevel%
 
 :tests
-for %%T in (test.DemoControllerTest test.EnvironmentControllerTest test.FarmControllerTest test.GameManagerTest test.GameOverControllerTest test.PlayerControllerTest test.ShopControllerTest test.ToolStrategyTest test.FarmAnimalTest test.SaveRoundTripTest test.FishingJournalSaveTest test.FishingJournalTest test.ContinueFarmTest test.FarmSessionLifecycleTest test.RetiredFarmTest) do (
+for %%T in (test.DemoControllerTest test.EnvironmentControllerTest test.FarmControllerTest test.GameManagerTest test.GameOverControllerTest test.PlayerControllerTest test.ShopControllerTest test.ToolStrategyTest test.FarmAnimalTest test.SaveRoundTripTest test.FishingJournalSaveTest test.FishingJournalTest test.ContinueFarmTest test.FarmSessionLifecycleTest test.IndoorClockTest test.RetiredFarmTest) do (
     "%JDK_BIN%\java.exe" --module-path "%FX_LIB%" %FX_ARGS% -ea -cp "%OUT_DIR%" %%T
     if errorlevel 1 exit /b 1
 )

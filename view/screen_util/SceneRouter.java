@@ -81,6 +81,10 @@ public class SceneRouter {
         }
     }
 
+    public Node getCurrentOverlay() {
+        return currentOverlay;
+    }
+
     public boolean hasOverlay() {
         return currentOverlay != null;
     }
