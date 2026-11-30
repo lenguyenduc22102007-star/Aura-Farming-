@@ -22,6 +22,8 @@ import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
+import model.FishingJournal;
+
 import model.game_item.AnimalFeedItem;
 import model.game_item.AnimalProductItem;
 import model.game_item.BabyChickenItem;
@@ -45,7 +47,6 @@ import view.fx.SoundHook;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
@@ -73,8 +74,7 @@ public class GameBookOverlay extends StackPane {
     private final Supplier<WeatherType> weatherSupplier;
     private final IntSupplier hourSupplier;
     private final Supplier<String> clockSupplier;
-    private final Map<FishSpecies, Integer> fishCaughtCounts;
-    private final Map<FishSpecies, Double> fishMaxCm;
+    private final FishingJournal journal;
     private final Runnable onClaimQuestCallback;
     private final Runnable onCloseCallback;
     private model.factory.MarketManager marketManager = null;
@@ -93,8 +93,8 @@ public class GameBookOverlay extends StackPane {
                            Supplier<WeatherType> weatherSupplier,
                            IntSupplier hourSupplier,
                            Supplier<String> clockSupplier,
-                           Map<FishSpecies, Integer> fishCaughtCounts,
-                           Map<FishSpecies, Double> fishMaxCm,
+                           FishingJournal journal,
+       
                            Runnable onClaimQuestCallback,
                            Runnable onCloseCallback,
                            int initialTab) {
@@ -103,8 +103,7 @@ public class GameBookOverlay extends StackPane {
         this.weatherSupplier = weatherSupplier;
         this.hourSupplier = hourSupplier;
         this.clockSupplier = clockSupplier;
-        this.fishCaughtCounts = fishCaughtCounts;
-        this.fishMaxCm = fishMaxCm;
+        this.journal = journal;
         this.onClaimQuestCallback = onClaimQuestCallback;
         this.onCloseCallback = onCloseCallback;
 
@@ -1109,10 +1108,7 @@ public class GameBookOverlay extends StackPane {
         int hour = (hourSupplier != null) ? hourSupplier.getAsInt() : 8;
         String clock = (clockSupplier != null) ? clockSupplier.get() : String.format("%02d:00", hour);
 
-        int totalCaught = 0;
-        if (fishCaughtCounts != null) {
-            for (int c : fishCaughtCounts.values()) totalCaught += c;
-        }
+        int totalCaught = journal.totalCaught();
 
         String wVi = (w == WeatherType.RAINY) ? "🌧 Trời Mưa" : (w == WeatherType.DROUGHT ? "🔥 Hạn Hán" : "☀ Trời Nắng");
         Label header = sectionTitle("🎣 SỔ CÁ NÔNG TRẠI  —  " + wVi + " • Giờ: " + clock + " • Đã câu: " + totalCaught + " con");
@@ -1120,8 +1116,8 @@ public class GameBookOverlay extends StackPane {
         VBox list = new VBox(8);
         for (FishSpecies sp : FishSpecies.values()) {
             boolean activeNow = sp.isAvailable(w, hour);
-            int caught = (fishCaughtCounts != null) ? fishCaughtCounts.getOrDefault(sp, 0) : 0;
-            double maxRecord = (fishMaxCm != null) ? fishMaxCm.getOrDefault(sp, 0.0) : 0.0;
+            int caught = journal.getCount(sp.name());
+            double maxRecord = journal.getMaxCm(sp.name());
 
             Circle dot = new Circle(7, sp.getBadgeColor());
             dot.setStroke(Color.web("#2B1A0E"));

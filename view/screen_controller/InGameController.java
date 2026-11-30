@@ -128,8 +128,7 @@ public class InGameController {
     private view.fx.DroppedItemSystem droppedItemSystem;
     private boolean isOnBoat = false;
     private long lastRiverUpdateMs = 0L;
-    private final java.util.Map<model.game_item.FishSpecies, Integer> fishCaughtCounts = new java.util.EnumMap<>(model.game_item.FishSpecies.class);
-    private final java.util.Map<model.game_item.FishSpecies, Double> fishMaxCm = new java.util.EnumMap<>(model.game_item.FishSpecies.class);
+    private final model.FishingJournal fishJournal = new model.FishingJournal();
     private view.ui.FishingGuideOverlay activeFishingGuide = null;
     private view.ui.GameBookOverlay activeGameBook = null;
     private view.ui.CookingCraftView activeCookingOverlay = null;
@@ -1231,17 +1230,7 @@ public class InGameController {
 
         // Sổ Cá: số lần bắt & kỷ lục kích thước lớn nhất theo loài (chụp vào snapshot chung,
         // do đó cả lưu thường và lưu tự động đều được bảo toàn).
-        // Định danh especie dùng tên enum (species.name()) — ổn định, không bị ảnh hưởng nếu
-        // tên hiển thị của cá sau này được thay đổi/localization.
-        p.setProperty("journal.count", Integer.toString(fishCaughtCounts.size()));
-        int ji = 0;
-        for (Map.Entry<model.game_item.FishSpecies, Integer> e : fishCaughtCounts.entrySet()) {
-            model.game_item.FishSpecies sp = e.getKey();
-            p.setProperty("journal." + ji + ".species", sp.name());
-            p.setProperty("journal." + ji + ".count", Integer.toString(e.getValue()));
-            p.setProperty("journal." + ji + ".maxCm", Double.toString(fishMaxCm.getOrDefault(sp, 0.0)));
-            ji++;
-        }
+        fishJournal.writeTo(p);
     }
 
     /** Restore the state written by {@link #exportViewState}. Call after setGame. */
@@ -1329,26 +1318,8 @@ public class InGameController {
                 }
             }
 
-            // Sổ Cá: khôi phục thống kê câu cá. Bản lưu cũ chưa có khóa journal.count vẫn mở được
-            // và hiển thị sổ trống (maps đã được xóa ở trên rồi không nạp thêm gì).
-            fishCaughtCounts.clear();
-            fishMaxCm.clear();
-            if (p.getProperty("journal.count") != null) {
-                int n = Integer.parseInt(p.getProperty("journal.count", "0"));
-                for (int i = 0; i < n; i++) {
-                    String spName = p.getProperty("journal." + i + ".species");
-                    if (spName == null || spName.isEmpty()) continue;
-                    try {
-                        model.game_item.FishSpecies sp = model.game_item.FishSpecies.valueOf(spName);
-                        int c = Integer.parseInt(p.getProperty("journal." + i + ".count", "0"));
-                        double m = Double.parseDouble(p.getProperty("journal." + i + ".maxCm", "0.0"));
-                        fishCaughtCounts.put(sp, c);
-                        fishMaxCm.put(sp, m);
-                    } catch (IllegalArgumentException ignored) {
-                        // Tên especie không khớp enum hiện tại (file cũ / bị hỏng): bỏ qua mục này.
-                    }
-                }
-            }
+            // Sổ Cá: khôi phục thống kê câu cá (bản lưu cũ thiếu journal.count -> sổ trống).
+            fishJournal.readFrom(p);
 
             // Khôi phục Vườn Cây Ăn Quả, Nhà Máy, Thị Trường, Lễ Hội, Mỏ Đá / Vòi Tưới & Tim 6 NPC
             orchardUnlocked = Boolean.parseBoolean(p.getProperty("orchard.unlocked", "false"));
@@ -3563,12 +3534,7 @@ public class InGameController {
         fishingGame = new view.river.FishingGame(boatEntity, fishShadows, riverFlow, new view.river.FishingGame.FishingCallbacks() {
             @Override
             public void onFishCaught(model.game_item.FishSpecies species, double sizeCm, boolean isCrown, int rewardMoney, int shadowSize) {
-                fishCaughtCounts.merge(species, 1, Integer::sum);
-                double prevMax = fishMaxCm.getOrDefault(species, 0.0);
-                boolean isNewRecord = (sizeCm > prevMax);
-                if (isNewRecord) {
-                    fishMaxCm.put(species, sizeCm);
-                }
+                fishJournal.recordCatch(species.name(), sizeCm);
 
                 if (player != null) {
                     player.getInventory().addItem(model.game_item.FishItem.fromSpecies(species), 1);
@@ -3869,8 +3835,7 @@ public class InGameController {
                     : WeatherType.SUNNY,
             this::getCurrentGameHour,
             () -> clockText(Math.min(1.0, Math.max(0.0, (double) elapsedTimeInDay / DAY_DURATION_MS))),
-            fishCaughtCounts,
-            fishMaxCm,
+            fishJournal,
             this::onClaimQuestReward,
             this::closeGameBook,
             tabIdx

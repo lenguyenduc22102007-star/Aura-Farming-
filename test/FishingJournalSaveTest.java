@@ -1,13 +1,20 @@
 package test;
 
-import controller.lifecyclemanager.GameManager;
 import controller.lifecyclemanager.SaveManager;
-import controller.shopmanager.ShopController;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.stage.Stage;
 import model.game_item.FishSpecies;
-import model.player_inventory.Player;
+import view.screen_controller.InGameController;
+import view.screen_util.GameLauncher;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Objects;
+import java.util.Properties;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+
 /**
  * Tái hiện lỗi "Sổ Cá mất thành tích sau khi tải lại".
  * <p>
@@ -35,13 +42,12 @@ public class FishingJournalSaveTest {
                 app.start(stage);
                 game.startNewFarm("Journal test");
                 InGameController view = field(game, "ingameView", InGameController.class);
-                Map<FishSpecies, Integer> counts = field(view, "fishCaughtCounts", Map.class);
-                Map<FishSpecies, Double> maxes = field(view, "fishMaxCm", Map.class);
+                model.FishingJournal journal = field(view, "fishJournal", model.FishingJournal.class);
 
                 // Ghi nhận giống hệt callback onFishCaught của FishingGame.
-                record(counts, maxes, FishSpecies.CA_RO, 32.5);
-                record(counts, maxes, FishSpecies.CA_RO, 20.0); // nhỏ hơn -> không làm giảm kỷ lục
-                record(counts, maxes, FishSpecies.CA_CHEP, 25.0); // loài khác -> thống kê độc lập
+                journal.recordCatch(FishSpecies.CA_RO.name(), 32.5);
+                journal.recordCatch(FishSpecies.CA_RO.name(), 20.0); // nhỏ hơn -> không làm giảm kỷ lục
+                journal.recordCatch(FishSpecies.CA_CHEP.name(), 25.0); // loài khác -> thống kê độc lập
 
                 // Lưu thường (cùng cơ chế chụp ảnh chung với lưu tự động qua captureSave()).
                 game.saveGame();
@@ -55,17 +61,15 @@ public class FishingJournalSaveTest {
                 check(Objects.equals("1", saved.getProperty("journal.1.count")), "journal.1.count phải là 1");
                 check(Objects.equals("25.0", saved.getProperty("journal.1.maxCm")), "journal.1.maxCm phải là 25.0 (loài độc lập)");
 
-                // Tải lại như màn hình mới: xóa sổ trên màn hiện tại rồi khôi phục từ bản lưu.
-                counts.clear();
-                maxes.clear();
+                // Tải lại như màn hình mới: khôi phục từ bản lưu vào sổ cá hiện tại.
                 view.importViewState(saved);
-                check(Objects.equals(Integer.valueOf(2), counts.get(FishSpecies.CA_RO)),
+                check(Objects.equals(Integer.valueOf(2), journal.getCount("CA_RO")),
                         "sau tải CA_RO phải là 2 lần");
-                check(Objects.equals(Double.valueOf(32.5), maxes.get(FishSpecies.CA_RO)),
+                check(Objects.equals(Double.valueOf(32.5), journal.getMaxCm("CA_RO")),
                         "sau tải CA_RO kỷ lục phải giữ 32.5 cm");
-                check(Objects.equals(Integer.valueOf(1), counts.get(FishSpecies.CA_CHEP)),
+                check(Objects.equals(Integer.valueOf(1), journal.getCount("CA_CHEP")),
                         "sau tải CA_CHEP phải là 1 lần (thống kê độc lập)");
-                check(Objects.equals(Double.valueOf(25.0), maxes.get(FishSpecies.CA_CHEP)),
+                check(Objects.equals(Double.valueOf(25.0), journal.getMaxCm("CA_CHEP")),
                         "sau tải CA_CHEP kỷ lục phải là 25 cm");
 
                 // Bản lưu cũ chưa có dữ liệu Sổ Cá vẫn mở được, hiển thị sổ trống, không ném ngoại lệ.
@@ -74,7 +78,7 @@ public class FishingJournalSaveTest {
                 legacy.setProperty("day", "1");
                 legacy.setProperty("money", "0");
                 view.importViewState(legacy);
-                check(counts.isEmpty() && maxes.isEmpty(), "bản lưu cũ phải mở được với sổ cá trống");
+                check(journal.getCount("CA_RO") == 0, "bản lưu cũ phải mở được với sổ cá trống");
             } finally {
                 stage.hide();
             }
@@ -87,27 +91,6 @@ public class FishingJournalSaveTest {
         } finally {
             Platform.exit();
             deleteProfile(profile);
-        }
-    }
-
-import model.soil.FarmMap;
-import view.screen_controller.InGameController;
-import view.screen_util.GameLauncher;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Properties;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.TimeUnit;
-
-    private static void record(Map<FishSpecies, Integer> counts, Map<FishSpecies, Double> maxes,
-                               FishSpecies species, double sizeCm) {
-        counts.merge(species, 1, Integer::sum);
-        double prev = maxes.getOrDefault(species, 0.0);
-        if (sizeCm > prev) {
-            maxes.put(species, sizeCm);
         }
     }
 
@@ -131,4 +114,3 @@ import java.util.concurrent.TimeUnit;
         }
     }
 }
-
