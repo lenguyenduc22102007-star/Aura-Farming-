@@ -156,6 +156,16 @@ public class Assets {
     public static Image MENU_BG_CLEAN;
     public static Image LOGO_SMART_FARM;
 
+    // FACTORY INTERIOR SCENE ASSETS (/view/assets/factory/)
+    public static Image FACTORY_FLOOR_STONE;
+    public static Image FACTORY_HOPPER;
+    public static Image FACTORY_CONVEYOR;
+    public static Image FACTORY_MACHINE_BOTTLING;
+    public static Image FACTORY_MACHINE_FOOD;
+    public static Image FACTORY_MACHINE_MILLING;
+    public static Image FACTORY_RAW_STORAGE;
+    public static Image FACTORY_OUTPUT_PALLET;
+
     // ANIMAL SPRITES
     public static Image PIG_SPRITE;
     public static Image COW_SPRITE;
@@ -488,6 +498,15 @@ public class Assets {
         OBJ_SIGNPOST_WOOD_LEFT    = loadSpriteStripWhiteBg("/view/assets/objects_new/signpost_wood_left.png",    0.72);
         MENU_BG_CLEAN             = safeLoadPixelImage("/view/assets/ui/menu_bg_clean.png", 0, 0);
         LOGO_SMART_FARM           = loadSpriteStripWhiteBg("/view/assets/ui/logo_smart_farm.png", -1.0);
+        // Bộ 8 tài nguyên Nhà Máy Sản Xuất 2D (/view/assets/factory/, nền gạch 128x128 smooth=false + 7 object tách nền trắng & auto-crop)
+        FACTORY_FLOOR_STONE       = safeLoadPixelImage("/view/assets/factory/factory_floor_stone.png", 128, 128);
+        FACTORY_HOPPER            = loadSpriteStripWhiteBg("/view/assets/factory/factory_hopper.png", -1.0);
+        FACTORY_CONVEYOR          = loadSpriteStripWhiteBg("/view/assets/factory/factory_conveyor_tile.png", -1.0);
+        FACTORY_MACHINE_BOTTLING  = loadSpriteStripWhiteBg("/view/assets/factory/factory_machine_bottling.png", -1.0);
+        FACTORY_MACHINE_FOOD      = loadSpriteStripWhiteBg("/view/assets/factory/factory_machine_food.png", -1.0);
+        FACTORY_MACHINE_MILLING   = loadSpriteStripWhiteBg("/view/assets/factory/factory_machine_milling.png", -1.0);
+        FACTORY_RAW_STORAGE       = loadSpriteStripOuterWhiteBg("/view/assets/factory/factory_raw_storage.png");
+        FACTORY_OUTPUT_PALLET     = loadSpriteStripWhiteBg("/view/assets/factory/factory_output_pallet.png", -1.0);
         MINE_ENTRANCE             = safeLoadPixelImage("/view/assets/objects_new/mine_entrance.png", 0, 0);
         MINE_CAVE_MAP             = safeLoadPixelImage("/view/assets/mine_cave_map.png", 0, 0);
         ORE_ROCK_IMAGE            = safeLoadPixelImage("/view/assets/tiled/objects/ore_rock.png", 0, 0);
@@ -1555,6 +1574,64 @@ public class Assets {
         int w = (int) raw.getWidth();
         int h = (int) raw.getHeight();
         return stripWhiteBgAndCrop(raw.getPixelReader(), 0, 0, w, h, groundThresholdRatio);
+    }
+
+    /** Load PNG nền trắng chỉ flood-fill tách nền từ 4 mép ngoài (giữ nguyên chi tiết trắng bên trong như chai sữa) + auto-crop. */
+    public static Image loadSpriteStripOuterWhiteBg(String path) {
+        Image raw = safeLoadPixelImage(path, 0, 0);
+        if (raw == null || raw.getPixelReader() == null) return null;
+        int w = (int) raw.getWidth();
+        int h = (int) raw.getHeight();
+        javafx.scene.image.PixelReader reader = raw.getPixelReader();
+        int[] pixels = new int[w * h];
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                pixels[y * w + x] = reader.getArgb(x, y);
+            }
+        }
+        boolean[] visited = new boolean[w * h];
+        int[] queue = new int[w * h];
+        int qHead = 0, qTail = 0;
+        for (int x = 0; x < w; x++) {
+            int t = x, b = (h - 1) * w + x;
+            if (isNearWhiteArgb(pixels[t], 222)) { visited[t] = true; queue[qTail++] = t; }
+            if (!visited[b] && isNearWhiteArgb(pixels[b], 222)) { visited[b] = true; queue[qTail++] = b; }
+        }
+        for (int y = 0; y < h; y++) {
+            int l = y * w, r = y * w + (w - 1);
+            if (!visited[l] && isNearWhiteArgb(pixels[l], 222)) { visited[l] = true; queue[qTail++] = l; }
+            if (!visited[r] && isNearWhiteArgb(pixels[r], 222)) { visited[r] = true; queue[qTail++] = r; }
+        }
+        while (qHead < qTail) {
+            int idx = queue[qHead++];
+            pixels[idx] = 0x00000000;
+            int cx = idx % w, cy = idx / w;
+            if (cx > 0 && !visited[idx - 1] && isNearWhiteArgb(pixels[idx - 1], 222)) { visited[idx - 1] = true; queue[qTail++] = idx - 1; }
+            if (cx + 1 < w && !visited[idx + 1] && isNearWhiteArgb(pixels[idx + 1], 222)) { visited[idx + 1] = true; queue[qTail++] = idx + 1; }
+            if (cy > 0 && !visited[idx - w] && isNearWhiteArgb(pixels[idx - w], 222)) { visited[idx - w] = true; queue[qTail++] = idx - w; }
+            if (cy + 1 < h && !visited[idx + w] && isNearWhiteArgb(pixels[idx + w], 222)) { visited[idx + w] = true; queue[qTail++] = idx + w; }
+        }
+        int minX = w, minY = h, maxX = -1, maxY = -1;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                if ((pixels[y * w + x] >>> 24) != 0) {
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+        if (maxX < minX || maxY < minY) return null;
+        int cw = maxX - minX + 1, ch = maxY - minY + 1;
+        WritableImage out = new WritableImage(cw, ch);
+        PixelWriter pw = out.getPixelWriter();
+        for (int y = 0; y < ch; y++) {
+            for (int x = 0; x < cw; x++) {
+                pw.setArgb(x, y, pixels[(minY + y) * w + (minX + x)]);
+            }
+        }
+        return out;
     }
 
     /** Tự động cắt đôi ảnh cặp thùng gỗ (trái / phải), khử nền trắng & auto-crop độc lập từng sprite. */
