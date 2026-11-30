@@ -158,6 +158,7 @@ public class Main extends Application implements GameLauncher {
      */
     private void buildSession(Properties save) {
         sessionReady = false;
+        if (ingameView != null) ingameView.stopGameLoop();
         view.fx.SoundHook.stopMenuBgm();
         gameManager = GameManager.getInstance();
         gameManager.reset();
@@ -238,6 +239,7 @@ public class Main extends Application implements GameLauncher {
         gameOverView.init(router, this);
 
         router.show(Screens.INGAME);
+        ingame.startGameLoop();
         sessionReady = true;
     }
 
@@ -330,6 +332,7 @@ public class Main extends Application implements GameLauncher {
 
     @Override
     public void stop() {
+        if (ingameView != null) ingameView.stopGameLoop();
         saveGame();
     }
 
@@ -347,6 +350,7 @@ public class Main extends Application implements GameLauncher {
      * (bankruptcy).
      */
     private void showGameOver(GameStatus status) {
+        ingameView.stopGameLoop();
         SaveManager.delete(); // a lost run can't be continued
         if (gameOverView != null) {
             gameOverView.showResult(gameManager.getCurrentDay(), player.getMoney());

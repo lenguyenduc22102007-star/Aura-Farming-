@@ -513,9 +513,6 @@ public class InGameController {
         // Mặc định cầm sẵn Cuốc (Hoe) khi bắt đầu game mới
         selectTool(hoe, hoeTool);
         Platform.runLater(this::refreshAll);
-        
-        // Bắt đầu vòng lặp game
-        startGameLoop();
     }
 
     // ======================== wiring ========================
@@ -1551,6 +1548,13 @@ public class InGameController {
     private double animTimeSec = 0.0;
     private long elapsedTimeInDay = MORNING_START_MS;
 
+    public void stopGameLoop() {
+        if (gameLoop != null) {
+            gameLoop.stop();
+            gameLoop = null;
+        }
+    }
+
     private Color getTimeOverlayColor(double progress) {
         boolean fireworksNight = gameManager != null
                 && festivalManager.getFestivalForDay(gameManager.getCurrentDay()) == model.festival.FestivalManager.FestivalType.FIREWORKS_NIGHT;
@@ -1589,10 +1593,10 @@ public class InGameController {
         }
     }
 
-    private void startGameLoop() {
+    public void startGameLoop() {
+        if (gameLoop != null) return;
         lastFrameTime = System.currentTimeMillis();
         lastAnimNanos = 0L;
-        elapsedTimeInDay = MORNING_START_MS;
         Platform.runLater(() -> rootPane.requestFocus());
         
         gameLoop = new AnimationTimer() {
