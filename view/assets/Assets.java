@@ -54,7 +54,6 @@ public class Assets {
     // OBJECTS (BẢN ĐỒ VÀ CÔNG TRÌNH)
     public static Image GRASS_TILE;
     public static Image PATH_TILE;
-    public static Image DIRT_TILE;
     public static Image TILE_GRASS_BASE;
     public static Image TILE_GRASS_DETAIL;
     public static Image TILE_STONE_PATH;
@@ -65,27 +64,8 @@ public class Assets {
     private static Image[][] TILE_ROAD_EARTH_QUAD;
     private static final Map<Long, Image> ROAD_AUTOTILE_CACHE = new HashMap<>();
     public static Image WATER_TILE;
-    public static Image HOUSE_TILE;
-    public static Image FACTORY_TILE;
-    public static Image TOWER_TILE;
-    public static Image TREE_TILE;
-    public static Image CAMP_TILE;
     public static Image PLAYER_IMAGE;
 
-    public static Image SCENERY_BANGHE;
-    public static Image SCENERY_BUICAY1;
-    public static Image SCENERY_BUICAY2;
-    public static Image SCENERY_DANHO;
-    public static Image SCENERY_DATO;
-    public static Image SCENERY_GOCCAY;
-    public static Image SCENERY_LUATRAI;
-    public static Image SCENERY_LUATRAI2;
-    public static Image SCENERY_RAONGHIENG;
-    public static Image SCENERY_RAOTHANG;
-    public static Image SCENERY_THANCAY;
-
-    public static Image FLAG_TILE;
-    public static Image CRAFT_STATION_TILE;
     public static Image[] FLAG_FRAMES;
     public static Image[] CAMPFIRE_FRAMES;
     public static Image CAMPFIRE_EXTINGUISHED;
@@ -102,7 +82,6 @@ public class Assets {
     public static Image LANTERN_POST_DOWN;
     public static Image GARDEN_ROCK;
     public static Image WILDFLOWERS;
-    public static Image MAIN_HOUSE;
     public static Image POOL_WATER;
     public static Image POOL_CHAIR;
     public static Image POOL_UMBRELLA;
@@ -165,11 +144,6 @@ public class Assets {
     public static Image FACTORY_MACHINE_MILLING;
     public static Image FACTORY_RAW_STORAGE;
     public static Image FACTORY_OUTPUT_PALLET;
-
-    // ANIMAL SPRITES
-    public static Image PIG_SPRITE;
-    public static Image COW_SPRITE;
-    public static Image CHICKEN_SPRITE;
 
     // RIVER & FISHING ASSETS
     public static Image BOAT_IMG;
@@ -290,33 +264,7 @@ public class Assets {
         ROAD_AUTOTILE_CACHE.clear();
         GRASS_TILE = (TILE_GRASS_BASE_QUAD != null) ? TILE_GRASS_BASE_QUAD[0][0] : safeLoadImage("/view/assets/grass_tile.png");
         PATH_TILE  = (TILE_STONE_PATH_QUAD != null) ? TILE_STONE_PATH_QUAD[0][0] : safeLoadImage("/view/assets/path_tile.png");
-        DIRT_TILE  = (TILE_ROAD_EARTH_QUAD != null) ? TILE_ROAD_EARTH_QUAD[0][0] : safeLoadImage("/view/assets/dirt_tile.png");
-        HOUSE_TILE   = safeLoadImage("/view/assets/house_tile.png");
-        FACTORY_TILE = safeLoadImage("/view/assets/factory_tile.png");
-        TOWER_TILE   = safeLoadImage("/view/assets/tower_tile.png");
-        TREE_TILE    = safeLoadImage("/view/assets/tree_tile.png");
-        CAMP_TILE    = safeLoadImage("/view/assets/camp_tile.png");
         PLAYER_IMAGE = safeLoadImage("/view/assets/player.jpg");
-
-        // NEW SCENERY OBJECTS
-        SCENERY_BANGHE   = safeLoadImage("/view/assets/banghe_tile.png");
-        SCENERY_BUICAY1  = safeLoadImage("/view/assets/buicay1_tile.png");
-        SCENERY_BUICAY2  = safeLoadImage("/view/assets/buicay2_tile.png");
-        SCENERY_DANHO    = safeLoadImage("/view/assets/danho_tile.png");
-        SCENERY_DATO     = safeLoadImage("/view/assets/dato_tile.png");
-        SCENERY_GOCCAY   = safeLoadImage("/view/assets/goccay_tile.png");
-        SCENERY_LUATRAI  = safeLoadImage("/view/assets/luatrai_tile.png");
-        SCENERY_LUATRAI2 = safeLoadImage("/view/assets/luatrai2_tile.png");
-        SCENERY_RAONGHIENG = safeLoadImage("/view/assets/raonghieng_tile.png");
-        SCENERY_RAOTHANG   = safeLoadImage("/view/assets/raothang_tile.png");
-        SCENERY_THANCAY    = safeLoadImage("/view/assets/thancay_tile.png");
-        FLAG_TILE          = safeLoadImage("/view/assets/cothaydoi_tile.png");
-        CRAFT_STATION_TILE = safeLoadImage("/view/assets/khoangdat_tile.png");
-
-        // ANIMAL SPRITES
-        PIG_SPRITE         = safeLoadImage("/view/assets/animal_pig.png");
-        COW_SPRITE         = safeLoadImage("/view/assets/animal_cow.png");
-        CHICKEN_SPRITE     = safeLoadImage("/view/assets/animal_chicken.png");
 
         // RIVER & FISHING (Ưu tiên boat.png nếu có, kế tiếp river/boat_full.png, cuối cùng fallback pixel art)
         BOAT_IMG = loadBoatImageWithFallback();
@@ -460,7 +408,6 @@ public class Assets {
         LANTERN_POST_DOWN = safeLoadPixelImage("/view/assets/props/lantern_post_down.png", 48,  72);
         GARDEN_ROCK   = safeLoadPixelImage("/view/assets/props/garden_rock.png",   48,  48);
         WILDFLOWERS   = safeLoadPixelImage("/view/assets/props/wildflowers.png",   48,  48);
-        MAIN_HOUSE    = safeLoadPixelImage("/view/assets/props/main_house.png",   224, 225);
         POOL_WATER    = safeLoadPixelImage("/view/assets/props/pool_water.png",   168, 238);
         POOL_CHAIR    = safeLoadPixelImage("/view/assets/props/pool_chair.png",    52,  72);
         POOL_UMBRELLA = safeLoadPixelImage("/view/assets/props/pool_umbrella.png", 72,  72);
