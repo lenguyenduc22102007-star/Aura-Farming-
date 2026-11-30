@@ -29,17 +29,10 @@ public class GameOverController extends BaseController implements DayObserver {
             return;
         }
 
-        GameStatus result = evaluateConditions();
-
-        if (result == GameStatus.LOST) {
-            gameManager.setConsecutiveLostDays(gameManager.getConsecutiveLostDays() + 1);
-            if (gameManager.getConsecutiveLostDays() > graceDays) {
-                announce(GameStatus.LOST);
-            }
-            return;
+        int lostDays = gameManager.recordDayResult(evaluateConditions());
+        if (lostDays > graceDays) {
+            announce(GameStatus.LOST);
         }
-
-        gameManager.setConsecutiveLostDays(0);
     }
 
     private GameStatus evaluateConditions() {

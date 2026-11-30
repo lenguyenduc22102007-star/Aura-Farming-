@@ -41,8 +41,23 @@ public class GameManager {
         return consecutiveLostDays;
     }
 
-    void setConsecutiveLostDays(int days) {
-        consecutiveLostDays = days;
+    /** Record one completed day's outcome and return the length of the current losing streak. */
+    int recordDayResult(GameStatus result) {
+        if (result == GameStatus.LOST) {
+            consecutiveLostDays++;
+        } else {
+            consecutiveLostDays = 0;
+        }
+        return consecutiveLostDays;
+    }
+
+    void restoreDayProgress(int day, int lostDays) {
+        int restoredDay = Math.max(1, day);
+        if (lostDays < 0 || lostDays >= restoredDay) {
+            throw new IllegalArgumentException("Invalid bankruptcy streak for the saved day");
+        }
+        currentDay = restoredDay;
+        consecutiveLostDays = lostDays;
     }
 
     public Weather getCurrentWeather() {

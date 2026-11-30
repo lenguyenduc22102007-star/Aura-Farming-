@@ -178,12 +178,9 @@ public final class SaveManager {
 
     /** Apply the model part of a save onto freshly-built session objects. */
     public static void applyModel(Properties p, GameManager gm, Player player, FarmMap map, ShopController shop) {
-        gm.setCurrentDay(Integer.parseInt(p.getProperty("day", "1")));
-        int consecutiveLostDays = Integer.parseInt(p.getProperty(BANKRUPTCY_DAYS, "0"));
-        if (consecutiveLostDays < 0 || consecutiveLostDays >= gm.getCurrentDay()) {
-            throw new IllegalArgumentException("Invalid bankruptcy streak for the saved day");
-        }
-        gm.setConsecutiveLostDays(consecutiveLostDays);
+        int day = Integer.parseInt(p.getProperty("day", "1"));
+        int lostDays = Integer.parseInt(p.getProperty(BANKRUPTCY_DAYS, "0"));
+        gm.restoreDayProgress(day, lostDays);
         gm.setCurrentWeather(Weather.of(WeatherType.valueOf(p.getProperty("weather", "SUNNY"))));
 
         int money = Integer.parseInt(p.getProperty("money", "0"));
