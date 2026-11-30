@@ -3,6 +3,7 @@ package view.screen_controller;
 import controller.actionmanager.*;
 import controller.democontroller.DemoController;
 import controller.lifecyclemanager.GameManager;
+import controller.lifecyclemanager.GameStatus;
 import exception.SmartFarmException;
 import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
@@ -1154,7 +1155,7 @@ public class InGameController {
     }
 
     private void triggerAutosave() {
-        if (autosave != null && gameManager != null && gameManager.getStatus() == controller.lifecyclemanager.GameStatus.RUNNING) {
+        if (autosave != null && gameLoop != null && gameManager.getStatus() == GameStatus.RUNNING) {
             periodicAutosaveTimerSec = 0.0;
             autosave.run();
         }
@@ -3857,9 +3858,7 @@ public class InGameController {
                 router.closeOverlay();
             }
             activeKeys.clear();
-            if (autosave != null) {
-                autosave.run();
-            }
+            triggerAutosave();
             Platform.runLater(rootPane::requestFocus);
         }
     }
@@ -3975,9 +3974,7 @@ public class InGameController {
             notify("🌙 Đã sang Day " + gameManager.getCurrentDay() + " (00:00)   " + weatherName() + growthMsg);
         }
         refreshDynamicTiles();
-        if (autosave != null && gameManager.getStatus() == controller.lifecyclemanager.GameStatus.RUNNING) {
-            autosave.run();
-        }
+        triggerAutosave();
     }
 
     private void selectTool(ToolStrategy tool, ToggleButton btn) {
@@ -5036,9 +5033,7 @@ public class InGameController {
         }
 
         updateQuestTrackerUi();
-        if (autosave != null) {
-            autosave.run();
-        }
+        triggerAutosave();
         Platform.runLater(rootPane::requestFocus);
     }
 
@@ -5877,9 +5872,7 @@ public class InGameController {
                 router.closeOverlay();
             }
             activeKeys.clear();
-            if (autosave != null) {
-                autosave.run();
-            }
+            triggerAutosave();
             Platform.runLater(rootPane::requestFocus);
         }
     }
@@ -7129,7 +7122,7 @@ public class InGameController {
                 router.closeOverlay();
             }
             activeKeys.clear();
-            if (autosave != null) autosave.run();
+            triggerAutosave();
             Platform.runLater(rootPane::requestFocus);
         });
         ft.play();
@@ -7303,7 +7296,7 @@ public class InGameController {
         }
         spawnFloatingText("🔓 ĐÃ MỞ KHÓA VƯỜN CÂY ĂN QUẢ!", Color.rgb(134, 255, 152));
         notify("🍊 Đã mở khóa Vườn Cây Ăn Quả! Hãy vào Shop mua hạt giống Cam, Táo, Dừa trồng thu hoạch vĩnh viễn mỗi 3 ngày!");
-        if (autosave != null) autosave.run();
+        triggerAutosave();
     }
 
     /** Hitbox của nhân vật dùng để kiểm tra giao cắt AABB với vùng tương tác Cổng Vườn Cây Ăn Quả. */
