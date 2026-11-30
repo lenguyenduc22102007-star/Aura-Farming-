@@ -16,8 +16,8 @@ public interface GameLauncher {
     // return true once at least one farm has been started.
     boolean hasSession();
 
-    // Persist the current run to disk so it can be continued later.
-    default void saveGame() {}
+    // Return true only after the current run has been written to disk.
+    default boolean saveGame() { return false; }
 
     // Navigate back to the main menu (the session is kept).
     void returnToMainMenu();

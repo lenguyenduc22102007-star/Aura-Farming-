@@ -71,13 +71,14 @@ public final class PauseController {
 
     @FXML
     private void onSaveGame() {
-        if (launcher != null) {
-            launcher.saveGame();
-        }
-        SoundHook.playPickup();
+        boolean saved = launcher != null && launcher.saveGame();
+        if (saved) SoundHook.playPickup();
         if (saveFeedbackLabel != null) {
-            saveFeedbackLabel.setText("✓ Đã lưu tiến trình nông trại thành công!");
-            saveFeedbackLabel.setStyle("-fx-font-family: 'Consolas', monospace; -fx-font-size: 12.5px; -fx-font-weight: bold; -fx-text-fill: #A8FF9E;");
+            saveFeedbackLabel.setText(saved ? "✓ Đã lưu tiến trình nông trại thành công!"
+                    : "Chưa lưu được. Hãy thử lưu lại.");
+            String color = saved ? "#A8FF9E" : "#FFB39E";
+            saveFeedbackLabel.setStyle("-fx-font-family: 'Consolas', monospace; -fx-font-size: 12.5px; "
+                    + "-fx-font-weight: bold; -fx-text-fill: " + color + ";");
         }
     }
 

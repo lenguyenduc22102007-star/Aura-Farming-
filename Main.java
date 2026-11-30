@@ -269,10 +269,10 @@ public class Main extends Application implements GameLauncher {
 
     /** Write the current run to disk (no-op without a running session). */
     @Override
-    public void saveGame() {
+    public boolean saveGame() {
         if (!hasSession() || ingameView == null)
-            return;
-        SaveManager.write(captureSave());
+            return false;
+        return SaveManager.write(captureSave());
     }
 
     /**

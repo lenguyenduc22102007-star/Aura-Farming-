@@ -117,16 +117,16 @@ public final class SaveManager {
         }
     }
 
-    public static void write(Properties p) {
-        if (p == null) return;
+    public static boolean write(Properties p) {
+        if (p == null) return false;
         long seq = SAVE_SEQ.incrementAndGet();
-        writeInternal(p, seq);
+        return writeInternal(p, seq);
     }
 
-    private static synchronized void writeInternal(Properties p, long seq) {
+    private static synchronized boolean writeInternal(Properties p, long seq) {
         // Nếu đã có bản lưu mới hơn được tạo sau snapshot này, bỏ qua bản cũ để không bao giờ ghi đè lùi dữ liệu
-        if (seq < SAVE_SEQ.get()) return;
-        FarmSaveFiles.write(p);
+        if (seq < SAVE_SEQ.get()) return false;
+        return FarmSaveFiles.write(p);
     }
 
     /** Ghi file save trên luồng nền riêng để không bao giờ gây khựng khung hình khi đang chơi. */

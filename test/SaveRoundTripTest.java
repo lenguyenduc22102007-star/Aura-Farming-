@@ -6,6 +6,8 @@ import controller.shopmanager.ShopController;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.stage.Stage;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import model.game_item.AnimalProductItem;
 import model.player_inventory.Player;
 import model.soil.FarmMap;
@@ -56,6 +58,7 @@ public class SaveRoundTripTest {
                 checkAnimalSave(view, game, ",true", true);
                 checkAnimalSave(view, game, ",false", false);
                 checkAnimalSave(view, game, "", false); // legacy five-field record
+                checkManualSaveRetry(game, profile);
             } finally {
                 stage.hide();
             }
@@ -70,6 +73,29 @@ public class SaveRoundTripTest {
             Files.deleteIfExists(profile.resolve("OnePieceFarm/save.json"));
             Files.deleteIfExists(profile.resolve("OnePieceFarm"));
             Files.deleteIfExists(profile);
+        }
+    }
+
+    private static void checkManualSaveRetry(GameLauncher game, Path profile) throws Exception {
+        var pause = field(game, "pauseController", view.screen_controller.PauseController.class);
+        Button save = field(pause, "btnSaveGame", Button.class);
+        Label feedback = field(pause, "saveFeedbackLabel", Label.class);
+        Player player = field(game, "player", Player.class);
+        Properties previous = SaveManager.read();
+        player.addMoney(37);
+
+        Path blocked = Files.createDirectory(profile.resolve("OnePieceFarm/savegame.tmp"));
+        try {
+            save.fire();
+            if (!feedback.getText().contains("Chưa lưu được") || !previous.equals(SaveManager.read())) {
+                throw new AssertionError("A failed save should warn the player and preserve the old save");
+            }
+        } finally {
+            Files.delete(blocked);
+        }
+        save.fire();
+        if (!feedback.getText().contains("Đã lưu") || SaveManager.loadFarm().money() != player.getMoney()) {
+            throw new AssertionError("Retry should save the current balance and confirm success");
         }
     }
 

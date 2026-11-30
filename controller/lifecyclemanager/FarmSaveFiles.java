@@ -65,7 +65,7 @@ final class FarmSaveFiles {
         }
     }
 
-    static void write(Properties p) {
+    static boolean write(Properties p) {
         Path target = currentFile();
         Path tmp = target.resolveSibling("savegame.tmp");
         try {
@@ -74,8 +74,10 @@ final class FarmSaveFiles {
                 p.store(out, "Smart Farm save");
             }
             Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+            return true;
         } catch (IOException e) {
             System.err.println("Could not save game: " + e);
+            return false;
         }
     }
 }
