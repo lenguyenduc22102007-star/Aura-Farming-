@@ -262,7 +262,8 @@ public class InGameController {
     private double bridgeArchSlope = 0.0;
     private javafx.scene.transform.Scale luffyBridgeScale = null;
     private javafx.scene.transform.Scale luffyToolBridgeScale = null;
-    private ImageView bridgeCanopyView = null;
+    private static final double BRIDGE_SORT_Y = -1000.0;
+    private ImageView riverBridge;
     private double northAbutmentX = -1.0, northAbutmentY = -1.0, northAbutmentW = 0.0, northAbutmentH = 0.0;
     private final java.util.List<BridgePillarOverlay> bridgePillarOverlays = new java.util.ArrayList<>();
 
@@ -3101,6 +3102,10 @@ public class InGameController {
             }
         }
         
+        if (!inMineMap) {
+            updateBoatUnderBridgeEffect(lockedOnBoat);
+        }
+
         // Cập nhật Y-coordinate (chiều sâu 2.5D) cho nhân vật và vũ khí
         // Khi trên thuyền (hoặc đang bước lên/xuống): đặt Z-order nằm GIỮA boatBackLayer và boatFrontLayer
         if (!inMineMap && lockedOnBoat && boatEntity != null) {
@@ -3116,10 +3121,6 @@ public class InGameController {
             }
         }
 
-        // Hiệu ứng thuyền & nhân vật chui lọt BÊN DƯỚI gầm cầu (mặt ván cầu che phía trên + bóng râm mượt)
-        if (!inMineMap) {
-            updateBoatUnderBridgeEffect(lockedOnBoat);
-        }
         
         // Sắp xếp động chiều sâu 2.5D — CHỈ sort khi thực sự có node đổi thứ tự (tránh phát event scene-graph mỗi frame)
         Pane activeDepthPane = (inMineMap && mineEntityPane != null) ? mineEntityPane : entityPane;
@@ -3400,7 +3401,7 @@ public class InGameController {
                         if (lowerName.equals("river_north_abutment")) {
                             objView.setUserData(-1008.0); // Mố bờ đất & cỏ phía Bắc nằm trên dòng sông (-1020) và ngay dưới chân cầu (-1000)
                         } else if (lowerName.contains("bridge")) {
-                            objView.setUserData(-1000.0); // Always draw bridge behind everything else (like ground)
+                            objView.setUserData(BRIDGE_SORT_Y);
                         } else if (lowerName.contains("grass_patch")) {
                             objView.setUserData(-700.0); // Tufted dark-olive grass patches sit right on top of ground under everything
                         } else if (lowerName.contains("dirt_spot") || lowerName.contains("flower") || lowerName.contains("pebble")) {
@@ -3497,7 +3498,7 @@ public class InGameController {
         bridgeDeckBotY = -1.0;
         bridgeArchHeightRatio = 0.0;
         bridgeArchSlope = 0.0;
-        bridgeCanopyView = null;
+        riverBridge = null;
         northAbutmentX = -1.0;
         northAbutmentY = -1.0;
         northAbutmentW = 0.0;
@@ -3519,7 +3520,7 @@ public class InGameController {
         for (ImageView objView : sceneryObjects) {
             if (objView.getId() != null && objView.getId().toLowerCase().contains("bridge")) {
                 bridgeLeftX = objView.getLayoutX();
-                setupBridgeUnderpassVisuals(objView, riverTopY, riverBotY);
+                setupBridgeUnderpassVisuals(objView);
                 break;
             }
         }
@@ -5106,13 +5107,15 @@ public class InGameController {
      * Dựng lớp cầu gỗ che phía trên khi thuyền chui gầm cầu (giữ nguyên mặt nước sông đồng nhất 100%,
      * không vẽ dải chữ nhật tối lệch màu nước hai bên thành cầu) và lưu tọa độ mặt ván vòm để mô phỏng đi lên/xuống cầu.
      */
-    private void setupBridgeUnderpassVisuals(ImageView bridgeObj, double riverTopY, double riverBotY) {
+    private void setupBridgeUnderpassVisuals(ImageView bridgeObj) {
         if (bridgeObj == null || entityPane == null) return;
         double ox = bridgeObj.getLayoutX();
         double oy = bridgeObj.getLayoutY();
         double ow = bridgeObj.getFitWidth();
         double oh = bridgeObj.getFitHeight();
         if (ow <= 0 || oh <= 0) return;
+
+        riverBridge = bridgeObj;
 
         // Tỉ lệ phần gỗ thực qua lòng sông của bridge.png (240x408): x = 15.5% .. 84.5%
         final double leftFrac = 0.155;
@@ -5128,33 +5131,6 @@ public class InGameController {
 
         Image src = bridgeObj.getImage();
         if (src != null && src.getPixelReader() != null) {
-            int imgW = (int) src.getWidth();
-            int imgH = (int) src.getHeight();
-            int sx0 = Math.max(0, (int) Math.round(imgW * leftFrac));
-            int sx1 = Math.min(imgW, (int) Math.round(imgW * rightFrac));
-            int sy0 = Math.max(0, (int) Math.floor(((riverTopY - oy) / oh) * imgH));
-            int sy1 = Math.min(imgH, (int) Math.ceil(((riverBotY - oy) / oh) * imgH));
-            int cw = Math.max(1, sx1 - sx0);
-            javafx.scene.image.WritableImage canopyImg = new javafx.scene.image.WritableImage(cw, imgH);
-            javafx.scene.image.PixelReader pr = src.getPixelReader();
-            javafx.scene.image.PixelWriter pw = canopyImg.getPixelWriter();
-            for (int y = sy0; y < sy1; y++) {
-                for (int x = 0; x < cw; x++) {
-                    Color col = pr.getColor(sx0 + x, y);
-                    pw.setColor(x, y, col);
-                }
-            }
-
-            bridgeCanopyView = new ImageView(canopyImg);
-            bridgeCanopyView.setFitWidth(bridgeWoodRightX - bridgeWoodLeftX);
-            bridgeCanopyView.setFitHeight(oh);
-            bridgeCanopyView.setLayoutX(bridgeWoodLeftX);
-            bridgeCanopyView.setLayoutY(oy);
-            bridgeCanopyView.setSmooth(false);
-            bridgeCanopyView.setMouseTransparent(true);
-            bridgeCanopyView.setVisible(false);
-            bridgeCanopyView.setUserData(-999.0);
-            entityPane.getChildren().add(bridgeCanopyView);
 
             // Tách lớp Foreground cho toàn bộ 6 cụm cột cầu (2 cột Bắc, 2 cột giữa, 2 cụm cột đôi Nam) để Y-sort chuẩn với chân nhân vật:
             // - 2 cột lớn đầu cầu Bắc (cắt gọn phần thân trên + đỉnh cột y=0..67 và bệ đá ngoài tay vịn y=68..123)
@@ -5342,10 +5318,7 @@ public class InGameController {
         return boatCenter > (bridgeWoodLeftX - 24.0) && boatCenter < (bridgeWoodRightX + 24.0);
     }
 
-    /**
-     * Khi thuyền chạm vào vùng gầm cầu: đưa lớp cầu gỗ lên trên thuyền + nhân vật (Z-order cao hơn)
-     * và tạo hiệu ứng bóng râm tối dần mượt mà như đang chui thật sự dưới gầm cầu.
-     */
+    /** Xếp thuyền dưới ảnh cầu nguyên vẹn và cập nhật bóng râm trên thuyền. */
     private void updateBoatUnderBridgeEffect(boolean lockedOnBoat) {
         // Cập nhật Y-sorting động cho 6 cụm cột cầu dựa trên so sánh playerFootY (đáy dép = playerY + 68) với pillarBaseY
         if (!bridgePillarOverlays.isEmpty()) {
@@ -5359,45 +5332,28 @@ public class InGameController {
             }
         }
 
-        if (boatEntity == null || bridgeCanopyView == null || bridgeWoodLeftX < 0) return;
+        if (boatEntity == null || riverBridge == null) return;
 
-        double boatLeft = boatEntity.getBoatX() + 8.0;
-        double boatRight = boatEntity.getBoatX() + view.river.BoatEntity.BOAT_WIDTH - 8.0;
-        double overlap = Math.min(boatRight, bridgeWoodRightX) - Math.max(boatLeft, bridgeWoodLeftX);
-        boolean boatUnderBridge = (overlap > 0.0);
+        double boatLeft = boatEntity.getBoatX();
+        double boatRight = boatLeft + view.river.BoatEntity.BOAT_WIDTH;
+        double bridgeLeft = riverBridge.getLayoutX();
+        boolean underBridge = boatRight > bridgeLeft && boatLeft < bridgeLeft + riverBridge.getFitWidth();
+        boatEntity.setBridgeDepth(underBridge, BRIDGE_SORT_Y);
 
-        if (boatUnderBridge) {
-            double boatSpan = Math.max(1.0, boatRight - boatLeft);
-            double shadeRatio = Math.max(0.0, Math.min(1.0, overlap / (boatSpan * 0.65)));
-
-            // Chỉ che phía trên thuyền & nhân vật khi thuyền đi dưới cầu (khi đi bộ trên cầu không bao giờ che nhân vật)
-            bridgeCanopyView.setVisible(true);
-            bridgeCanopyView.setUserData(boatEntity.getBoardedPlayerSortY() + 14.0);
-            boatEntity.setUnderBridgeShade(shadeRatio);
-
-            if (lockedOnBoat && playerCharacter != null) {
-                if (Math.abs(shadeRatio - lastPlayerBridgeShade) >= 0.015) {
-                    lastPlayerBridgeShade = shadeRatio;
-                    underBridgePlayerShade.setBrightness(-0.38 * shadeRatio);
-                    underBridgePlayerShade.setSaturation(-0.16 * shadeRatio);
-                }
-                if (playerCharacter.getEffect() != underBridgePlayerShade) {
-                    playerCharacter.setEffect(underBridgePlayerShade);
-                }
-            } else if (playerCharacter != null && playerCharacter.getEffect() == underBridgePlayerShade) {
-                playerCharacter.setEffect(null);
-                lastPlayerBridgeShade = 0.0;
+        double woodOverlap = Math.min(boatRight, bridgeWoodRightX) - Math.max(boatLeft, bridgeWoodLeftX);
+        double shadeRatio = Math.clamp(woodOverlap / (view.river.BoatEntity.BOAT_WIDTH * 0.65), 0.0, 1.0);
+        boatEntity.setUnderBridgeShade(shadeRatio);
+        if (playerCharacter == null) return;
+        if (lockedOnBoat && shadeRatio > 0.0) {
+            if (Math.abs(shadeRatio - lastPlayerBridgeShade) >= 0.015) {
+                lastPlayerBridgeShade = shadeRatio;
+                underBridgePlayerShade.setBrightness(-0.38 * shadeRatio);
+                underBridgePlayerShade.setSaturation(-0.16 * shadeRatio);
             }
-        } else {
-            if (bridgeCanopyView.isVisible()) {
-                bridgeCanopyView.setVisible(false);
-                bridgeCanopyView.setUserData(-999.0);
-            }
-            boatEntity.setUnderBridgeShade(0.0);
-            if (playerCharacter != null && playerCharacter.getEffect() == underBridgePlayerShade) {
-                playerCharacter.setEffect(null);
-                lastPlayerBridgeShade = 0.0;
-            }
+            playerCharacter.setEffect(underBridgePlayerShade);
+        } else if (playerCharacter.getEffect() == underBridgePlayerShade) {
+            playerCharacter.setEffect(null);
+            lastPlayerBridgeShade = 0.0;
         }
     }
 

@@ -62,7 +62,7 @@ public class BoatEntity {
     private final double boatY;
     private final double dockX;
     private final double dockY;
-    private final double boatSortY;
+    private double boatSortY;
     private boolean boatFacingLeft = false;
     private boolean isRowing = false;
 
@@ -530,6 +530,16 @@ public class BoatEntity {
 
     public double getBobOffsetY() {
         return bobOffsetY;
+    }
+
+    /** Keep the wake, rear hull, rider and front hull in that order below the bridge deck. */
+    public void setBridgeDepth(boolean underBridge, double bridgeDepth) {
+        double depth = underBridge ? bridgeDepth - 4.0 : boatY + 108.0;
+        if (boatSortY == depth) return;
+        boatSortY = depth;
+        rippleLayer.setUserData(underBridge ? depth - 3.0 : RIPPLE_SORT_Y);
+        boatBackLayer.setUserData(depth - 2.0);
+        boatFrontLayer.setUserData(depth + 2.0);
     }
 
     /** Giá trị UserData Z-order dành cho nhân vật khi đứng trong khoang thuyền (giữa boatBack và boatFront). */
