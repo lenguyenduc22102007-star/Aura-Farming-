@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit;
 final class FxFarm implements AutoCloseable {
     final Application app;
     final GameLauncher game;
-    private final Stage stage = new Stage();
+    final Stage stage = new Stage();
 
     FxFarm() throws Exception {
         // Main lives in the unnamed package.

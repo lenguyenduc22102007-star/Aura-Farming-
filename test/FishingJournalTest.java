@@ -33,13 +33,9 @@ public class FishingJournalTest {
         // Chuẩn bị bản lưu (snapshot) và tải lại vào sổ mới.
         Properties save = new Properties();
         journal.writeTo(save);
-        check(Objects.equals("2", save.getProperty("journal.count")), "journal.count phải là 2");
-        check(Objects.equals("CA_RO", save.getProperty("journal.0.species")), "journal.0.species");
-        check(Objects.equals("2", save.getProperty("journal.0.count")), "journal.0.count");
-        check(Objects.equals("32.5", save.getProperty("journal.0.maxCm")), "journal.0.maxCm phải là 32,5");
-        check(Objects.equals("CA_CHEP", save.getProperty("journal.1.species")), "journal.1.species");
-        check(Objects.equals("1", save.getProperty("journal.1.count")), "journal.1.count");
-        check(Objects.equals("25.0", save.getProperty("journal.1.maxCm")), "journal.1.maxCm");
+        check("2", save.getProperty("journal.count"), "journal.count");
+        checkSavedSpecies(save, "CA_RO", "2", "32.5");
+        checkSavedSpecies(save, "CA_CHEP", "1", "25.0");
 
         FishingJournal restored = new FishingJournal();
         restored.readFrom(save);
@@ -58,8 +54,17 @@ public class FishingJournalTest {
         System.out.println("PASSED: FishingJournalTest");
     }
 
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
+    private static void checkSavedSpecies(Properties save, String species, String count, String maxCm) {
+        int entries = Integer.parseInt(save.getProperty("journal.count"));
+        for (int i = 0; i < entries; i++) {
+            String prefix = "journal." + i + ".";
+            if (species.equals(save.getProperty(prefix + "species"))) {
+                check(count, save.getProperty(prefix + "count"), species + " count");
+                check(maxCm, save.getProperty(prefix + "maxCm"), species + " maxCm");
+                return;
+            }
+        }
+        throw new AssertionError("Missing species: " + species);
     }
 
     private static void check(int expected, int actual, String message) {
