@@ -36,27 +36,34 @@ public class FishingJournalSaveTest {
             try (FxFarm farm = new FxFarm()) {
                 farm.game.startNewFarm(name);
                 var view = farm.view();
-                // Isolate the requested save from the delayed autosave after each catch.
-                view.setAutosave(null);
+                if (!async) view.setAutosave(null); // Exercise manual saving independently.
                 var fishing = FxFarm.field(view, "fishingGame");
                 var catches = (FishingCallbacks) FxFarm.field(fishing, "callbacks");
                 catches.onFishCaught(FishSpecies.CA_RO, 32.5, false, 0, 1);
                 catches.onFishCaught(FishSpecies.CA_RO, 20.0, false, 0, 1);
                 catches.onFishCaught(FishSpecies.CA_CHEP, 25.0, false, 0, 1);
-                if (async) farm.app.getClass().getMethod("saveGameAsync").invoke(farm.app);
-                else farm.game.saveGame();
+                if (!async) farm.game.saveGame();
+                // A completed catch must queue its save before the next JavaFX pulse.
+                awaitWrites();
+                var saved = SaveManager.loadFarm();
+                if (saved == null || !name.equals(saved.name())
+                        || !"2".equals(saved.state().getProperty("journal.count"))) {
+                    throw new AssertionError("Completed catches missing from " + name + " on disk");
+                }
             }
             return null;
         });
 
+        FishingJournal journal = continueJournal(name);
+        checkSpecies(journal, FishSpecies.CA_RO, 2, 32.5);
+        checkSpecies(journal, FishSpecies.CA_CHEP, 1, 25.0);
+    }
+
+    private static void awaitWrites() throws Exception {
         var writerField = SaveManager.class.getDeclaredField("SAVE_EXECUTOR");
         writerField.setAccessible(true);
         var writer = (ExecutorService) writerField.get(null);
         writer.submit(() -> {}).get(10, TimeUnit.SECONDS);
-        if (!SaveManager.loadFarm().name().equals(name)) throw new AssertionError("Wrong farm on disk: " + name);
-        FishingJournal journal = continueJournal(name);
-        checkSpecies(journal, FishSpecies.CA_RO, 2, 32.5);
-        checkSpecies(journal, FishSpecies.CA_CHEP, 1, 25.0);
     }
 
     private static FishingJournal continueJournal(String name) throws Exception {

@@ -3573,11 +3573,7 @@ public class InGameController {
                         species.getDisplayName(), sizeCm, isCrown ? " 👑 VƯƠNG MIỆN" : "");
                 InGameController.this.notify(msg);
 
-                if (autosave != null) {
-                    javafx.animation.PauseTransition delaySave = new javafx.animation.PauseTransition(javafx.util.Duration.millis(720));
-                    delaySave.setOnFinished(ev -> autosave.run());
-                    delaySave.play();
-                }
+                triggerAutosave();
             }
 
             @Override
