@@ -2,8 +2,11 @@ package test;
 
 import controller.lifecyclemanager.BankruptcyCondition;
 import controller.lifecyclemanager.GameManager;
+import controller.lifecyclemanager.GameOverCondition;
 import controller.lifecyclemanager.GameOverController;
 import controller.lifecyclemanager.GameStatus;
+import controller.lifecyclemanager.SaveManager;
+import controller.shopmanager.ShopController;
 import model.game_item.TomatoSeed;
 import model.player_inventory.Player;
 import model.soil.Cell;
@@ -11,6 +14,7 @@ import model.soil.FarmMap;
 import model.soil.TerrainType;
 
 import java.util.List;
+import java.util.Properties;
 
 public class GameOverControllerTest {
     private static void check(boolean pass, String msg) {
@@ -76,8 +80,67 @@ public class GameOverControllerTest {
         check(firedNow[0] == GameStatus.LOST, "graceDays=0 should lose immediately");
     }
 
+    private static void checkGracePeriodAcrossSave() {
+        GameManager gm = GameManager.getInstance();
+        gm.reset();
+        FarmMap map = new FarmMap(1, 1);
+        Player player = new Player();
+        player.deductMoney(player.getMoney());
+        List<GameOverCondition> conditions = List.of(new BankruptcyCondition(10));
+        new GameOverController(gm, map, player, conditions, ignored -> {}, 2);
+
+        gm.advanceDay();
+        gm.advanceDay();
+        check(gm.getStatus() == GameStatus.RUNNING, "two days are allowed before bankruptcy");
+        Properties save = new Properties();
+        SaveManager.captureModel(save, gm, player, map);
+        gm.advanceDay();
+        check(gm.getStatus() == GameStatus.LOST, "uninterrupted farm should lose on the third day");
+        int dayOfLoss = gm.getCurrentDay();
+
+        resumeFarm(save, conditions);
+        check(gm.getStatus() == GameStatus.RUNNING, "resuming should not itself count as another day");
+        gm.advanceDay();
+        check(gm.getStatus() == GameStatus.LOST && gm.getCurrentDay() == dayOfLoss,
+                "resumed farm must lose on the same day as the uninterrupted farm");
+
+        Player resumed = resumeFarm(save, conditions);
+        resumed.addMoney(10);
+        gm.advanceDay();
+        resumed.deductMoney(10);
+        gm.advanceDay();
+        gm.advanceDay();
+        check(gm.getStatus() == GameStatus.RUNNING, "recovering for one day must reset the streak");
+        gm.advanceDay();
+        check(gm.getStatus() == GameStatus.LOST, "a new three-day streak should lose");
+
+        save.remove("bankruptcy.consecutiveDays");
+        resumeFarm(save, conditions);
+        gm.advanceDay();
+        gm.advanceDay();
+        check(gm.getStatus() == GameStatus.RUNNING, "legacy saves should start with a full grace period");
+        gm.advanceDay();
+        check(gm.getStatus() == GameStatus.LOST, "legacy saves must still enforce bankruptcy");
+
+        gm.reset();
+        new GameOverController(gm, map, player, conditions, ignored -> {}, 2);
+        gm.advanceDay();
+        check(gm.getStatus() == GameStatus.RUNNING, "a new farm must not inherit the previous streak");
+    }
+
+    private static Player resumeFarm(Properties save, List<GameOverCondition> conditions) {
+        GameManager gm = GameManager.getInstance();
+        gm.reset();
+        Player player = new Player();
+        FarmMap map = new FarmMap(1, 1);
+        new GameOverController(gm, map, player, conditions, ignored -> {}, 2);
+        SaveManager.applyModel(save, gm, player, map, new ShopController(player, gm));
+        return player;
+    }
+
     public static void main(String[] args) {
         run();
+        checkGracePeriodAcrossSave();
         System.out.println("PASSED: GameOverControllerTest");
     }
 }

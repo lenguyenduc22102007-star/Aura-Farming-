@@ -19,6 +19,7 @@ public class GameManager {
     }
 
     private int currentDay;
+    private int consecutiveLostDays;
     private Weather currentWeather;
     private GameStatus status;
     private final List<DayObserver> observers = new ArrayList<>();
@@ -36,6 +37,14 @@ public class GameManager {
     public void setCurrentDay(int day) {
         this.currentDay = Math.max(1, day);
     }
+    int getConsecutiveLostDays() {
+        return consecutiveLostDays;
+    }
+
+    void setConsecutiveLostDays(int days) {
+        consecutiveLostDays = days;
+    }
+
     public Weather getCurrentWeather() {
         return currentWeather;
     }
@@ -53,6 +62,7 @@ public class GameManager {
     public void reset() {
         observers.clear();
         currentDay = 1;
+        consecutiveLostDays = 0;
         currentWeather = Weather.of(WeatherType.SUNNY);
         status = GameStatus.RUNNING;
     }

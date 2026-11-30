@@ -12,7 +12,6 @@ public class GameOverController extends BaseController implements DayObserver {
     private final List<GameOverCondition> conditions;
     private final GameOverListener listener;
     private final int graceDays;
-    private int consecutiveLostDays;
 
     public GameOverController(GameManager gameManager, FarmMap farmMap, Player player, List<GameOverCondition> conditions, GameOverListener listener, int graceDays) {
         super(gameManager);
@@ -33,14 +32,14 @@ public class GameOverController extends BaseController implements DayObserver {
         GameStatus result = evaluateConditions();
 
         if (result == GameStatus.LOST) {
-            consecutiveLostDays++;
-            if (consecutiveLostDays > graceDays) {
+            gameManager.setConsecutiveLostDays(gameManager.getConsecutiveLostDays() + 1);
+            if (gameManager.getConsecutiveLostDays() > graceDays) {
                 announce(GameStatus.LOST);
             }
             return;
         }
 
-        consecutiveLostDays = 0;
+        gameManager.setConsecutiveLostDays(0);
     }
 
     private GameStatus evaluateConditions() {

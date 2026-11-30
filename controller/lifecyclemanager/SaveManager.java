@@ -38,6 +38,7 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class SaveManager {
 
     private static final String VERSION = "1";
+    private static final String BANKRUPTCY_DAYS = "bankruptcy.consecutiveDays";
     private static final AtomicLong SAVE_SEQ = new AtomicLong(0L);
     private static final ExecutorService SAVE_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "SmartFarm-SaveIO");
@@ -74,6 +75,7 @@ public final class SaveManager {
             p.setProperty("farm.name", farmName.trim());
         }
         p.setProperty("day", Integer.toString(gm.getCurrentDay()));
+        p.setProperty(BANKRUPTCY_DAYS, Integer.toString(gm.getConsecutiveLostDays()));
         p.setProperty("weather", gm.getCurrentWeather().getType().name());
         p.setProperty("money", Integer.toString(player.getMoney()));
         p.setProperty("player.hunger", Double.toString(player.getHunger()));
@@ -177,6 +179,11 @@ public final class SaveManager {
     /** Apply the model part of a save onto freshly-built session objects. */
     public static void applyModel(Properties p, GameManager gm, Player player, FarmMap map, ShopController shop) {
         gm.setCurrentDay(Integer.parseInt(p.getProperty("day", "1")));
+        int consecutiveLostDays = Integer.parseInt(p.getProperty(BANKRUPTCY_DAYS, "0"));
+        if (consecutiveLostDays < 0 || consecutiveLostDays >= gm.getCurrentDay()) {
+            throw new IllegalArgumentException("Invalid bankruptcy streak for the saved day");
+        }
+        gm.setConsecutiveLostDays(consecutiveLostDays);
         gm.setCurrentWeather(Weather.of(WeatherType.valueOf(p.getProperty("weather", "SUNNY"))));
 
         int money = Integer.parseInt(p.getProperty("money", "0"));
