@@ -46,6 +46,7 @@ import java.io.IOException;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.Map;
 
 public class InGameController {
 
@@ -3534,7 +3535,9 @@ public class InGameController {
         fishingGame = new view.river.FishingGame(boatEntity, fishShadows, riverFlow, new view.river.FishingGame.FishingCallbacks() {
             @Override
             public void onFishCaught(model.game_item.FishSpecies species, double sizeCm, boolean isCrown, int rewardMoney, int shadowSize) {
+                double previousMax = fishJournal.getMaxCm(species.name());
                 fishJournal.recordCatch(species.name(), sizeCm);
+                boolean isNewRecord = sizeCm > previousMax;
 
                 if (player != null) {
                     player.getInventory().addItem(model.game_item.FishItem.fromSpecies(species), 1);
