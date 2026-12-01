@@ -47,6 +47,9 @@ public class Assets {
     public static Image[] ORANGE_STAGES;
     public static Image[] APPLE_STAGES;
     public static Image[] COCONUT_STAGES;
+    public static Image[] APPLE_TREE_STAGES = new Image[4];
+    public static Image[] ORANGE_TREE_STAGES = new Image[4];
+    public static Image[] COCONUT_TREE_STAGES = new Image[4];
 
     // SHOP ITEM ICONS
     private static final Map<String, Image> SHOP_ICONS = new HashMap<>();
@@ -327,20 +330,18 @@ public class Assets {
         SHOP_ICONS.put("apple",   appleIcon);
         SHOP_ICONS.put("coconut", coconutIcon);
 
-        APPLE_STAGES = new Image[4];
-        for (int i = 0; i < 4; i++) {
-            APPLE_STAGES[i] = safeLoadPixelImage("/view/assets/props/apple_tree_" + i + ".png", 128, 128);
-        }
-        Image orangeHarvestImg = safeLoadPixelImage("/view/assets/props/orange_tree_3.png", 128, 128);
-        ORANGE_STAGES = new Image[] {
-            APPLE_STAGES[0], APPLE_STAGES[1], APPLE_STAGES[2],
-            (orangeHarvestImg != null ? orangeHarvestImg : APPLE_STAGES[3])
-        };
-        Image coconutPalm = safeLoadPixelImage("/view/assets/props/palm_tree.png", 96, 120);
-        COCONUT_STAGES = new Image[] {
-            APPLE_STAGES[0], APPLE_STAGES[1], APPLE_STAGES[2],
-            (coconutPalm != null ? coconutPalm : APPLE_STAGES[3])
-        };
+        APPLE_TREE_STAGES   = loadFruitTreeStagesFromSheet(
+                new String[] { "sheet_apple_tree.png", "apple_tree_0.png" },
+                "/view/assets/props/apple_tree_");
+        ORANGE_TREE_STAGES  = loadFruitTreeStagesFromSheet(
+                new String[] { "sheet_orange_tree.png", "orange_tree_0.png" },
+                "/view/assets/props/apple_tree_");
+        COCONUT_TREE_STAGES = loadFruitTreeStagesFromSheet(
+                new String[] { "sheet_coconut_tree.png", "coconut_tree_0.png" },
+                "/view/assets/props/apple_tree_");
+        APPLE_STAGES   = APPLE_TREE_STAGES;
+        ORANGE_STAGES  = ORANGE_TREE_STAGES;
+        COCONUT_STAGES = COCONUT_TREE_STAGES;
 
         // NPC POOL & ROAMING BOTS (108x108 chuẩn tỉ lệ Luffy + đủ frame Idle cử động thở & Walk 4 frame vung tay sải chân, smooth = false)
         NPC_NAMI    = safeLoadPixelImage("/view/assets/npcs/nami.png", 108, 108);
@@ -1758,10 +1759,270 @@ public class Assets {
         return arr;
     }
 
-    public static Image getCropSprite(Crop crop) {
-        if (crop == null) {
-            return null;
+    /**
+     * Đọc trực tiếp Sprite Sheet 4 giai đoạn Cây Ăn Quả (nền magenta #FF00FF hoặc trong suốt, smooth = false),
+     * khử nền magenta + viền hồng + watermark góc dưới phải, tự tách chuẩn 4 giai đoạn (0..3) và crop sát từng cây.
+     */
+    private static Image[] loadFruitTreeStagesFromSheet(String[] candidateFileNames, String fallbackPrefix) {
+        Image sheet = null;
+        for (String name : candidateFileNames) {
+            if (name == null || name.isEmpty()) continue;
+            // 1. Thử nạp từ classpath (nếu đã đồng bộ vào output resources)
+            try {
+                java.net.URL url = Assets.class.getResource("/" + name);
+                if (url != null) {
+                    Image img = new Image(url.toExternalForm(), 688, 384, true, false);
+                    if (!img.isError() && img.getWidth() >= 32 && img.getHeight() >= 16) {
+                        sheet = img;
+                        break;
+                    }
+                }
+            } catch (Exception ignored) {}
+            // 2. Thử nạp trực tiếp từ thư mục gốc project
+            try {
+                java.io.File f = new java.io.File(name);
+                if (f.isFile()) {
+                    Image img = new Image(f.toURI().toString(), 688, 384, true, false);
+                    if (!img.isError() && img.getWidth() >= 32 && img.getHeight() >= 16) {
+                        sheet = img;
+                        break;
+                    }
+                }
+            } catch (Exception ignored) {}
         }
+
+        if (sheet != null && sheet.getPixelReader() != null) {
+            Image[] sliced = sliceFourFruitTreeStages(sheet);
+            if (sliced != null) return sliced;
+        }
+
+        // Fallback an toàn nếu thiếu file sheet
+        Image[] fb = new Image[4];
+        for (int i = 0; i < 4; i++) {
+            fb[i] = safeLoadPixelImage(fallbackPrefix + i + ".png", 128, 128);
+        }
+        return fb;
+    }
+
+    private static boolean isMagentaChromaKey(int argb) {
+        int a = (argb >>> 24) & 0xFF;
+        if (a <= 20) return true;
+        int r = (argb >>> 16) & 0xFF;
+        int g = (argb >>> 8) & 0xFF;
+        int b = argb & 0xFF;
+        return (r > 165 && b > 165 && g < 115 && (r - g) > 85 && (b - g) > 85);
+    }
+
+    private static Image[] sliceFourFruitTreeStages(Image sheet) {
+        int w = (int) sheet.getWidth();
+        int h = (int) sheet.getHeight();
+        if (w < 16 || h < 16) return null;
+        javafx.scene.image.PixelReader pr = sheet.getPixelReader();
+
+        int[] pixels = new int[w * h];
+        boolean[] fg = new boolean[w * h];
+        int wmCutX = w - Math.max(24, w / 14);
+        int wmCutY = h - Math.max(24, h / 9);
+
+        for (int y = 0; y < h; y++) {
+            int rowOff = y * w;
+            for (int x = 0; x < w; x++) {
+                int argb = pr.getArgb(x, y);
+                if (x >= wmCutX && y >= wmCutY) {
+                    pixels[rowOff + x] = 0;
+                    continue;
+                }
+                if (isMagentaChromaKey(argb)) {
+                    pixels[rowOff + x] = 0;
+                } else {
+                    pixels[rowOff + x] = argb;
+                    fg[rowOff + x] = true;
+                }
+            }
+        }
+
+        // Khử nhẹ viền hồng (1px anti-alias halo) tiếp giáp nền magenta
+        for (int y = 1; y < h - 1; y++) {
+            int rowOff = y * w;
+            for (int x = 1; x < w - 1; x++) {
+                int idx = rowOff + x;
+                if (!fg[idx]) continue;
+                if (!fg[idx - 1] || !fg[idx + 1] || !fg[idx - w] || !fg[idx + w]) {
+                    int argb = pixels[idx];
+                    int r = (argb >>> 16) & 0xFF;
+                    int g = (argb >>> 8) & 0xFF;
+                    int b = argb & 0xFF;
+                    if (r > 130 && b > 130 && (r - g) > 45 && (b - g) > 45) {
+                        pixels[idx] = 0;
+                        fg[idx] = false;
+                    }
+                }
+            }
+        }
+
+        // Tách 4 cây bằng BFS 4-láng giềng (xử lý hoàn hảo cả trường hợp tán lá hơi chồng theo trục X như cây dừa)
+        int[] compId = new int[w * h];
+        int[] queue = new int[w * h];
+        java.util.List<int[]> comps = new java.util.ArrayList<>(); // {id, minX, minY, maxX, maxY, count}
+        int nextId = 1;
+        for (int y = 0; y < h; y++) {
+            int rowOff = y * w;
+            for (int x = 0; x < w; x++) {
+                int start = rowOff + x;
+                if (!fg[start] || compId[start] != 0) continue;
+                int id = nextId++;
+                int head = 0, tail = 0;
+                queue[tail++] = start;
+                compId[start] = id;
+                int minX = x, maxX = x, minY = y, maxY = y, count = 0;
+                while (head < tail) {
+                    int cur = queue[head++];
+                    int cx = cur % w;
+                    int cy = cur / w;
+                    count++;
+                    if (cx < minX) minX = cx;
+                    if (cx > maxX) maxX = cx;
+                    if (cy < minY) minY = cy;
+                    if (cy > maxY) maxY = cy;
+                    if (cx + 1 < w) {
+                        int n = cur + 1;
+                        if (fg[n] && compId[n] == 0) { compId[n] = id; queue[tail++] = n; }
+                    }
+                    if (cx - 1 >= 0) {
+                        int n = cur - 1;
+                        if (fg[n] && compId[n] == 0) { compId[n] = id; queue[tail++] = n; }
+                    }
+                    if (cy + 1 < h) {
+                        int n = cur + w;
+                        if (fg[n] && compId[n] == 0) { compId[n] = id; queue[tail++] = n; }
+                    }
+                    if (cy - 1 >= 0) {
+                        int n = cur - w;
+                        if (fg[n] && compId[n] == 0) { compId[n] = id; queue[tail++] = n; }
+                    }
+                }
+                if (count >= 30) {
+                    comps.add(new int[] { id, minX, minY, maxX, maxY, count });
+                }
+            }
+        }
+
+        if (comps.size() >= 4) {
+            // Giữ 4 cụm lớn nhất (4 giai đoạn cây), sắp xếp từ trái sang phải (0 -> 3)
+            comps.sort((a, b) -> Integer.compare(b[5], a[5]));
+            java.util.List<int[]> top4 = new java.util.ArrayList<>(comps.subList(0, 4));
+            top4.sort((a, b) -> Integer.compare(a[1], b[1]));
+            Image[] out = new Image[4];
+            for (int i = 0; i < 4; i++) {
+                int[] c = top4.get(i);
+                int id = c[0], minX = c[1], minY = c[2], maxX = c[3], maxY = c[4];
+                int cw = maxX - minX + 1;
+                int ch = maxY - minY + 1;
+                WritableImage wi = new WritableImage(cw, ch);
+                PixelWriter pw = wi.getPixelWriter();
+                for (int yy = 0; yy < ch; yy++) {
+                    int srcRow = (minY + yy) * w;
+                    for (int xx = 0; xx < cw; xx++) {
+                        int srcIdx = srcRow + (minX + xx);
+                        if (compId[srcIdx] == id) {
+                            pw.setArgb(xx, yy, pixels[srcIdx]);
+                        }
+                    }
+                }
+                out[i] = wi;
+            }
+            return out;
+        }
+
+        // Fallback: cắt đều 4 phần bằng nhau theo chiều ngang và auto-crop từng phần
+        Image[] out = new Image[4];
+        int sliceW = w / 4;
+        for (int i = 0; i < 4; i++) {
+            int sx0 = i * sliceW;
+            int sx1 = (i == 3) ? w : (i + 1) * sliceW;
+            int minX = sx1, maxX = sx0 - 1, minY = h, maxY = -1;
+            for (int y = 0; y < h; y++) {
+                int rowOff = y * w;
+                for (int x = sx0; x < sx1; x++) {
+                    if (fg[rowOff + x]) {
+                        if (x < minX) minX = x;
+                        if (x > maxX) maxX = x;
+                        if (y < minY) minY = y;
+                        if (y > maxY) maxY = y;
+                    }
+                }
+            }
+            if (maxX < minX || maxY < minY) {
+                minX = sx0; maxX = sx1 - 1; minY = 0; maxY = h - 1;
+            }
+            int cw = maxX - minX + 1;
+            int ch = maxY - minY + 1;
+            WritableImage wi = new WritableImage(cw, ch);
+            PixelWriter pw = wi.getPixelWriter();
+            for (int yy = 0; yy < ch; yy++) {
+                int srcRow = (minY + yy) * w;
+                for (int xx = 0; xx < cw; xx++) {
+                    pw.setArgb(xx, yy, pixels[srcRow + minX + xx]);
+                }
+            }
+            out[i] = wi;
+        }
+        return out;
+    }
+
+    private static final java.util.Map<Image, Double> BASE_ANCHOR_X_CACHE = new java.util.IdentityHashMap<>();
+
+    /**
+     * Tính tỷ lệ tâm gốc cây theo trục X (0.0 .. 1.0) dựa trên 12% chiều cao đáy của sprite.
+     * Giúp cây thân thẳng (Táo/Cam ≈ 0.48) lẫn cây thân cong nghiêng (Dừa ≈ 0.86) đều cắm gốc chính xác vào tâm ô đất.
+     */
+    public static double getSpriteBaseAnchorXRatio(Image img) {
+        if (img == null) return 0.5;
+        Double cached = BASE_ANCHOR_X_CACHE.get(img);
+        if (cached != null) return cached;
+
+        double ratio = 0.5;
+        javafx.scene.image.PixelReader pr = img.getPixelReader();
+        int w = (int) img.getWidth();
+        int h = (int) img.getHeight();
+        if (pr != null && w > 0 && h > 0) {
+            int yStart = Math.max(0, h - Math.max(3, (int) Math.round(h * 0.12)));
+            int minX = w;
+            int maxX = -1;
+            for (int y = yStart; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    int a = (pr.getArgb(x, y) >>> 24) & 0xFF;
+                    if (a > 20) {
+                        if (x < minX) minX = x;
+                        if (x > maxX) maxX = x;
+                    }
+                }
+            }
+            if (maxX >= minX) {
+                ratio = ((minX + maxX) * 0.5) / (double) w;
+            }
+        }
+        BASE_ANCHOR_X_CACHE.put(img, ratio);
+        return ratio;
+    }
+
+    public static int getCropStageIndex(Crop crop) {
+        if (crop == null) return 0;
+        GrowthState state = crop.getCurrentState();
+        int pct = crop.getCurrentGrowthProgress();
+        if (state == GrowthState.HARVEST || pct >= 100) {
+            return 3; // Giai đoạn 3: Cây trưởng thành sai quả chín
+        } else if (pct >= 60) {
+            return 2; // Giai đoạn 2: Cây trưởng thành ra hoa (chưa quả)
+        } else if (pct >= 25) {
+            return 1; // Giai đoạn 1: Cây nhỡ
+        } else {
+            return 0; // Giai đoạn 0: Mầm non
+        }
+    }
+
+    public static Image getCropSprite(Crop crop) {
+        if (crop == null) return null;
 
         GrowthState state = crop.getCurrentState();
         if (state == GrowthState.DEAD) return DEAD_STATE;
@@ -1774,22 +2035,12 @@ public class Assets {
         else if ("potato".equals(cropKey))    stages = POTATO_STAGES;
         else if ("corn".equals(cropKey))      stages = CORN_STAGES;
         else if ("water_rice".equals(cropKey)) stages = RICE_STAGES;
-        else if ("orange".equals(cropKey))     stages = ORANGE_STAGES;
-        else if ("apple".equals(cropKey))      stages = APPLE_STAGES;
-        else if ("coconut".equals(cropKey))    stages = COCONUT_STAGES;
+        else if ("orange".equals(cropKey))     stages = ORANGE_TREE_STAGES;
+        else if ("apple".equals(cropKey))      stages = APPLE_TREE_STAGES;
+        else if ("coconut".equals(cropKey))    stages = COCONUT_TREE_STAGES;
 
         if (stages != null) {
-            int pct = crop.getCurrentGrowthProgress();
-            int stageIdx;
-            if (state == GrowthState.HARVEST || pct >= 100) {
-                stageIdx = 3;      // 100%: Đủ chín sẵn sàng thu hoạch
-            } else if (pct >= 60) {
-                stageIdx = 2;      // 60% - 99%: Cây lớn / nụ hoa / trổ đòng
-            } else if (pct >= 25) {
-                stageIdx = 1;      // 25% - 59%: Cây con có lá
-            } else {
-                stageIdx = 0;      // 0% - 24%: Mầm non
-            }
+            int stageIdx = getCropStageIndex(crop);
             if (stages[stageIdx] != null) {
                 return stages[stageIdx];
             }

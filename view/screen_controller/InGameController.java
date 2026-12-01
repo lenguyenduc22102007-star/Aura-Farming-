@@ -962,8 +962,11 @@ public class InGameController {
                     ? tiles[row][col].entityTreeView
                     : null;
             boolean started = startPickAnimation(isBigTree, wx, wy, treeToShake, () -> {
+                int yield = (cell.getCrop() instanceof model.crop.PerennialFruitTree pt)
+                        ? pt.getNextHarvestYield()
+                        : 1;
                 model.crop.Crop harvested = cell.harvestCrop();
-                if (harvested == null) return;
+                if (harvested == null || yield <= 0) return;
                 model.game_item.HarvestedCropItem item = new model.game_item.HarvestedCropItem(
                     harvested.getName(), harvested.getCropData().getValue()
                 );
@@ -971,8 +974,15 @@ public class InGameController {
                     particleSystem.spawnHarvestSparkles(wx, wy);
                 }
                 view.fx.SoundHook.playHarvest();
-                player.getInventory().addItem(item, 1);
-                spawnFloatingText("+1 " + item.getName(), Color.rgb(166, 255, 146));
+                player.getInventory().addItem(item, yield);
+                spawnFloatingText("+" + yield + " " + item.getName(), Color.rgb(166, 255, 146));
+                if (harvested instanceof model.crop.PerennialFruitTree pt) {
+                    if (pt.getCurrentState() == GrowthState.DEAD) {
+                        notify("Thu hoạch đợt cuối (+" + yield + " " + item.getName() + ")! Cây đã hỏng, hãy dùng Cuốc để đào bỏ và trồng lại.");
+                    } else {
+                        notify("Thu hoạch +" + yield + " " + item.getName() + "! (Còn " + pt.getRemainingHarvests() + " đợt thu hoạch nữa)");
+                    }
+                }
                 onQuestCropHarvested(harvested.getName());
                 // Nguồn phụ chống thiếu củi: thu hoạch Ngô (Corn) hoặc Lúa nước (WaterRice) tặng kèm +1 Củi khô (rơm/thân khô)
                 if (harvested instanceof model.crop.Corn || harvested instanceof model.crop.WaterRice) {
@@ -983,6 +993,7 @@ public class InGameController {
                 if (tiles != null && row >= 0 && row < tiles.length && col >= 0 && col < tiles[0].length) {
                     tiles[row][col].style();
                 }
+                updateHover(cell);
                 triggerAutosave();
             });
             return started;
@@ -2232,6 +2243,31 @@ public class InGameController {
                 }
             }
 
+            // Va chạm gốc Cây Ăn Quả lâu năm (chỉ chặn phần gốc 32x16px ở đáy, tán lá phía trên không cản đường)
+            if (farmMap != null) {
+                int pCol = (int) ((playerX + 22.0) / Constant.CELL_SIZE);
+                int pRow = (int) ((playerY + 52.0) / Constant.CELL_SIZE);
+                for (int r = pRow - 1; r <= pRow + 1; r++) {
+                    for (int c = pCol - 1; c <= pCol + 1; c++) {
+                        Cell treeCell = farmMap.getCell(r, c);
+                        if (treeCell == null) continue;
+                        Crop tc = treeCell.getCrop();
+                        if (tc instanceof model.crop.PerennialFruitTree
+                                && tc.getCurrentState() != GrowthState.DEAD
+                                && tc.getCurrentState() != GrowthState.ROTTEN) {
+                            double tileCenterX = c * Constant.CELL_SIZE + Constant.CELL_SIZE * 0.5;
+                            double tileBottomY = r * Constant.CELL_SIZE + Constant.CELL_SIZE * 0.78;
+                            javafx.geometry.Rectangle2D trunkBox = new javafx.geometry.Rectangle2D(
+                                    tileCenterX - 16.0, tileBottomY - 16.0, 32.0, 16.0
+                            );
+                            if (isBlockedByObstacle(oldBox, playerBoxX, trunkBox)) colX_obj = true;
+                            if (isBlockedByObstacle(oldBox, playerBoxY, trunkBox)) colY_obj = true;
+                            if (movingDiag && isBlockedByObstacle(oldBox, playerBoxXY, trunkBox)) colXY_obj = true;
+                        }
+                    }
+                }
+            }
+
             for (ImageView objView : sceneryObjects) {
             if (!objView.isVisible()) continue;
             String objId = objView.getId();
@@ -2637,17 +2673,22 @@ public class InGameController {
                 int fIdx = Math.min(3, (int) (pickAnimTimer / PICK_FRAME_SEC));
                 if (!pickRewardFired && fIdx >= 2) {
                     pickRewardFired = true;
+                    if (pickAnimHigh && pickShakeTreeView != null) {
+                        ImageView shakeTarget = pickShakeTreeView;
+                        shakeTarget.setTranslateX(0.0);
+                        javafx.animation.TranslateTransition shake = new javafx.animation.TranslateTransition(
+                                javafx.util.Duration.millis(55), shakeTarget);
+                        shake.setFromX(-3.0);
+                        shake.setToX(3.0);
+                        shake.setAutoReverse(true);
+                        shake.setCycleCount(4);
+                        shake.setOnFinished(ev -> shakeTarget.setTranslateX(0.0));
+                        shake.play();
+                    }
                     if (pendingPickReward != null) {
                         Runnable reward = pendingPickReward;
                         pendingPickReward = null;
                         reward.run();
-                    }
-                }
-                if (pickAnimHigh && pickShakeTreeView != null) {
-                    if (fIdx >= 2) {
-                        pickShakeTreeView.setTranslateX(Math.sin(pickAnimTimer * 52.0) * 4.2);
-                    } else {
-                        pickShakeTreeView.setTranslateX(0.0);
                     }
                 }
                 Image[] pickFrames = pickAnimHigh ? Assets.LUFFY_PICK_HIGH : Assets.LUFFY_PICK_LOW;
@@ -3259,9 +3300,19 @@ public class InGameController {
             }
         }
         
-        // Xác định AnimalZone và FarmZone trước từ TMX
+        // Xác định AnimalZone, FarmZone và OrchardZone trước từ TMX
         farmZone = null;
         animalZone = null;
+        double orchardZs = (tmxMap != null && tmxMap.tileWidth > 0)
+                ? (double) Constant.CELL_SIZE / tmxMap.tileWidth
+                : (Constant.CELL_SIZE / 40.0);
+        // Nội khu Vườn Cây Ăn Quả (nằm gọn bên trong hàng rào fence_orchard_perm_h/v, từ cổng y=1846 đến rào đáy y=2070)
+        orchardZone = new javafx.geometry.Rectangle2D(
+                142.0 * orchardZs,
+                1846.0 * orchardZs,
+                (656.0 - 142.0) * orchardZs,
+                (2070.0 - 1846.0) * orchardZs
+        );
         if (tmxMap != null && tmxMap.objects != null) {
             double zs = (tmxMap.tileWidth > 0) ? (double) Constant.CELL_SIZE / tmxMap.tileWidth : 1.0;
             for (view.screen_util.TiledMap.TiledObject obj : tmxMap.objects) {
@@ -7788,10 +7839,18 @@ public class InGameController {
     private boolean lastSoilPanelVisible = false;
     private Cell lastAutoSoilCell = null;
 
+    private boolean isPointInOrchardZone(double wx, double wy) {
+        if (!orchardUnlocked || orchardZone == null) return false;
+        return orchardZone.contains(wx, wy);
+    }
+
     private boolean isPlayerInFarmZone() {
-        if (farmZone == null || isOnBoat) return false;
+        if (isOnBoat) return false;
         if (boatEntity != null && boatEntity.isLockedToBoat()) return false;
-        return farmZone.contains(playerX + 22.0, playerY + 52.0);
+        double px = playerX + 22.0;
+        double py = playerY + 52.0;
+        if (farmZone != null && farmZone.contains(px, py)) return true;
+        return isPointInOrchardZone(px, py);
     }
 
     /** Hiện bảng thông số đất khi vào Farming Zone và tự ẩn hoàn toàn khi rời khỏi khu vực đó. */
@@ -7841,6 +7900,13 @@ public class InGameController {
         Crop crop = cell.getCrop();
         if (crop == null) {
             cropLabel.setText("CROP : NONE");
+        } else if (crop instanceof model.crop.PerennialFruitTree tree && tree.getCurrentState() == GrowthState.HARVEST) {
+            cropLabel.setText("CROP : " + crop.getName()
+                    + " [HARVEST] (+" + tree.getNextHarvestYield() + ")");
+        } else if (crop instanceof model.crop.PerennialFruitTree tree && tree.isRegrowingFruit()) {
+            cropLabel.setText("CROP : " + crop.getName()
+                    + " [" + crop.getCurrentState() + "] "
+                    + crop.getCurrentGrowthProgress() + "% (" + tree.getDaysUntilNextHarvest() + "d)");
         } else {
             cropLabel.setText("CROP : " + crop.getName()
                     + " [" + crop.getCurrentState() + "] "
@@ -7945,6 +8011,7 @@ private final class Tile {
         final javafx.scene.shape.Rectangle dirtOverlay = new javafx.scene.shape.Rectangle(Constant.CELL_SIZE + 1.5, Constant.CELL_SIZE + 1.5, Color.rgb(0, 0, 0, 0.2));
         final ImageView cropView = new ImageView();
         private ImageView entityTreeView = null; // Cây ăn quả lâu năm vẽ trực tiếp trên entityPane để không bị ô gạch cạnh cắt tán & xếp lớp 2.5D chuẩn với cột cổng/rào/Luffy
+        private int lastTreeStage = -1;
         final ImageView waterNeedIcon = new ImageView(Assets.WATER_NEED_ICON != null ? Assets.WATER_NEED_ICON : Assets.WATER_ICON);
         // Thanh lực báo quá trình lớn lên & chín (34x5 px, nền tối viền đen mỏng + chấm sao vàng khi chín 100%)
         final javafx.scene.layout.HBox growthBarGroup = new javafx.scene.layout.HBox(2);
@@ -8174,33 +8241,48 @@ void style() {
 
             // Hiển thị cây trồng 4 giai đoạn & thanh lực báo lớn/chín (34x5 px)
             Image cropImg = (crop == null) ? null : Assets.getCropSprite(crop);
-            boolean isBigTree = (crop instanceof model.crop.PerennialFruitTree);
+            boolean isBigTree = (crop instanceof model.crop.PerennialFruitTree
+                    && crop.getCurrentState() != GrowthState.DEAD
+                    && crop.getCurrentState() != GrowthState.ROTTEN);
             if (isBigTree && entityPane != null && cropImg != null) {
-                // Vẽ cây ăn quả cỡ lớn (132x132) trực tiếp trên entityPane:
-                // - Không bao giờ bị ô cỏ/đường đá bên cạnh cắt mất tán lá
-                // - Xếp lớp 2.5D chuẩn theo trục Y (nằm TRƯỚC hàng rào & trụ cổng phía sau, Luffy đi trước/sau tán cây tự nhiên)
+                // Vẽ cây ăn quả cỡ lớn theo đúng 4 giai đoạn (44 / 84 / 136 / 144px) trực tiếp trên entityPane:
+                // - setSmooth(false), setPreserveRatio(true), căn gốc Bottom-Center chuẩn tâm ô đất
+                // - Y-sorting theo tileBottomY để nhân vật đi trước gốc / sau tán lá tự nhiên
                 if (cropView.getImage() != null) {
                     cropView.setImage(null);
                 }
+                int stageIdx = Assets.getCropStageIndex(crop);
+                double targetH = (stageIdx == 0) ? 44.0
+                        : (stageIdx == 1) ? 84.0
+                        : (stageIdx == 2) ? 136.0
+                        : 144.0;
                 if (entityTreeView == null) {
                     entityTreeView = new ImageView();
                     entityTreeView.setSmooth(false);
-                    entityTreeView.setPreserveRatio(false);
+                    entityTreeView.setPreserveRatio(true);
                     entityTreeView.setManaged(false);
                     entityTreeView.setMouseTransparent(true);
-                    double treeSize = 132.0;
-                    entityTreeView.setFitWidth(treeSize);
-                    entityTreeView.setFitHeight(treeSize);
-                    entityTreeView.setLayoutX(cell.getX() * Constant.CELL_SIZE + Constant.CELL_SIZE * 0.5 - treeSize * 0.5);
-                    entityTreeView.setLayoutY(cell.getY() * Constant.CELL_SIZE + Constant.CELL_SIZE * 0.72 - treeSize);
-                    entityTreeView.setUserData(cell.getY() * Constant.CELL_SIZE + 34.0);
                     entityPane.getChildren().add(entityTreeView);
+                    lastTreeStage = -1;
                 } else if (!entityPane.getChildren().contains(entityTreeView)) {
                     entityPane.getChildren().add(entityTreeView);
                 }
-                if (cropImg != lastCropImg) {
+                if (cropImg != lastCropImg || stageIdx != lastTreeStage) {
                     lastCropImg = cropImg;
+                    lastTreeStage = stageIdx;
                     entityTreeView.setImage(cropImg);
+                    entityTreeView.setFitWidth(0.0);
+                    entityTreeView.setFitHeight(targetH);
+                    double boundsW = entityTreeView.getBoundsInLocal().getWidth();
+                    if (boundsW <= 1.0 && cropImg.getHeight() > 0.0) {
+                        boundsW = targetH * (cropImg.getWidth() / cropImg.getHeight());
+                    }
+                    double tileCenterX = cell.getX() * Constant.CELL_SIZE + Constant.CELL_SIZE * 0.5;
+                    double tileBottomY = cell.getY() * Constant.CELL_SIZE + Constant.CELL_SIZE * 0.78;
+                    double anchorXRatio = Assets.getSpriteBaseAnchorXRatio(cropImg);
+                    entityTreeView.setLayoutX(tileCenterX - boundsW * anchorXRatio);
+                    entityTreeView.setLayoutY(tileBottomY - targetH);
+                    entityTreeView.setUserData(tileBottomY);
                 }
                 pane.setViewOrder(0.0);
             } else {
@@ -8209,6 +8291,7 @@ void style() {
                         entityPane.getChildren().remove(entityTreeView);
                     }
                     entityTreeView = null;
+                    lastTreeStage = -1;
                 }
                 if (cropImg != lastCropImg) {
                     lastCropImg = cropImg;
@@ -8312,6 +8395,8 @@ void style() {
     private final java.util.List<ImageView> animalPropViews = new java.util.ArrayList<>();
     /** Khu vực canh tác (FarmZone trong TMX); giới hạn phạm vi hoạt động của Cuốc. */
     private javafx.geometry.Rectangle2D farmZone;
+    /** Nội khu Vườn Cây Ăn Quả (Orchard); dùng đồng bộ với bảng thông số đất khi đã mở khóa. */
+    private javafx.geometry.Rectangle2D orchardZone;
 
     private ImageView createFixedAnimalPropView(javafx.scene.image.Image img, double fitWidth, double x, double y, double sortY, String id) {
         ImageView iv = new ImageView(img);
@@ -8489,7 +8574,7 @@ void style() {
 
     private boolean isCellInFarmZone(Cell cell) {
         if (cell == null) return false;
-        if (orchardUnlocked && cell.getY() >= 47 && cell.getY() <= 50 && cell.getX() >= 5 && cell.getX() <= 14) {
+        if (orchardUnlocked && cell.getY() >= 46 && cell.getY() <= 51 && cell.getX() >= 4 && cell.getX() <= 15) {
             return true;
         }
         if (farmZone == null) return true;

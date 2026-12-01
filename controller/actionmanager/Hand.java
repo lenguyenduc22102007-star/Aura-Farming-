@@ -25,10 +25,13 @@ public class Hand implements ToolStrategy {
         }
         Crop crop = c.getCrop();
         if (crop != null && crop.isHarvestable()) {
-            Crop harvested =c.harvestCrop();
-            if (harvested != null) {
+            int yield = (crop instanceof model.crop.PerennialFruitTree tree)
+                    ? tree.getNextHarvestYield()
+                    : 1;
+            Crop harvested = c.harvestCrop();
+            if (harvested != null && yield > 0) {
                 model.game_item.HarvestedCropItem item = new model.game_item.HarvestedCropItem(harvested.getName(), harvested.getCropData().getValue());
-                player.getInventory().addItem(item, 1);
+                player.getInventory().addItem(item, yield);
                 return true;
             }
         }
