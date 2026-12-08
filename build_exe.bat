@@ -59,7 +59,7 @@ mkdir "dist_jar"
 
 REM --- BUOC 2: Bien dich toan bo file .java vao build_out ---
 echo [2/5] Dang bien dich ma nguon Java...
-powershell -NoProfile -Command "$files = Get-ChildItem -Recurse -Filter *.java | Where-Object { $_.FullName -notmatch '\\(out|build_out|dist_jar|release)\\' } | Select-Object -ExpandProperty FullName; & '%JDK_BIN%\javac.exe' --release 21 --module-path '%PATH_TO_FX%' --add-modules '%FX_MODULES%' -encoding UTF-8 -d '%~dp0build_out' $files; exit $LASTEXITCODE"
+powershell -NoProfile -Command "$files = Get-ChildItem -Recurse -Filter *.java | Where-Object { $_.FullName -notmatch '\\(out|build_out|dist_jar|release|lib|test)\\' } | Select-Object -ExpandProperty FullName; & '%JDK_BIN%\javac.exe' --release 21 --module-path '%PATH_TO_FX%' --add-modules '%FX_MODULES%' -encoding UTF-8 -d '%~dp0build_out' $files; exit $LASTEXITCODE"
 if errorlevel 1 (
     echo [ERROR] Bien dich that bai!
     pause

@@ -331,13 +331,13 @@ public class Assets {
         SHOP_ICONS.put("coconut", coconutIcon);
 
         APPLE_TREE_STAGES   = loadFruitTreeStagesFromSheet(
-                new String[] { "sheet_apple_tree.png", "apple_tree_0.png" },
+                new String[] { "/view/assets/props/sheet_apple_tree.png", "sheet_apple_tree.png", "apple_tree_0.png" },
                 "/view/assets/props/apple_tree_");
         ORANGE_TREE_STAGES  = loadFruitTreeStagesFromSheet(
-                new String[] { "sheet_orange_tree.png", "orange_tree_0.png" },
+                new String[] { "/view/assets/props/sheet_orange_tree.png", "sheet_orange_tree.png", "orange_tree_0.png" },
                 "/view/assets/props/apple_tree_");
         COCONUT_TREE_STAGES = loadFruitTreeStagesFromSheet(
-                new String[] { "sheet_coconut_tree.png", "coconut_tree_0.png" },
+                new String[] { "/view/assets/props/sheet_coconut_tree.png", "sheet_coconut_tree.png", "coconut_tree_0.png" },
                 "/view/assets/props/apple_tree_");
         APPLE_STAGES   = APPLE_TREE_STAGES;
         ORANGE_STAGES  = ORANGE_TREE_STAGES;
@@ -1767,9 +1767,10 @@ public class Assets {
         Image sheet = null;
         for (String name : candidateFileNames) {
             if (name == null || name.isEmpty()) continue;
-            // 1. Thử nạp từ classpath (nếu đã đồng bộ vào output resources)
+            // 1. Thử nạp từ classpath (hỗ trợ cả đường dẫn resource '/view/assets/...' lẫn tên file gốc)
             try {
-                java.net.URL url = Assets.class.getResource("/" + name);
+                String resPath = name.startsWith("/") ? name : ("/" + name);
+                java.net.URL url = Assets.class.getResource(resPath);
                 if (url != null) {
                     Image img = new Image(url.toExternalForm(), 688, 384, true, false);
                     if (!img.isError() && img.getWidth() >= 32 && img.getHeight() >= 16) {
@@ -1778,9 +1779,10 @@ public class Assets {
                     }
                 }
             } catch (Exception ignored) {}
-            // 2. Thử nạp trực tiếp từ thư mục gốc project
+            // 2. Thử nạp trực tiếp từ filesystem (khi chạy dev chưa sync resource)
             try {
-                java.io.File f = new java.io.File(name);
+                String relPath = name.startsWith("/") ? name.substring(1) : name;
+                java.io.File f = new java.io.File(relPath);
                 if (f.isFile()) {
                     Image img = new Image(f.toURI().toString(), 688, 384, true, false);
                     if (!img.isError() && img.getWidth() >= 32 && img.getHeight() >= 16) {
