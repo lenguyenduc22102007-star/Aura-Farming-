@@ -22,9 +22,89 @@ Game mô phỏng nông trại & sinh tồn 2D pixel-art bằng **Java** và **Ja
 
 ## Hướng dẫn chạy game
 
-Môi trường chuẩn của dự án dùng **JDK 26 x64** (biên dịch `--release 21`) và **JavaFX 27** đi kèm sẵn tại `lib/javafx`. Bạn có thể chạy game theo một trong các cách sau:
+> **Làm bước này trước:** hoàn tất mục **Cấu hình JDK phù hợp** bên dưới, sau đó chọn một trong 4 cách chạy game (Cách 1 – Cách 4).
 
-### Cách 1: Chạy nhanh bằng `run.bat` (Windows — Khuyên dùng)
+### Cấu hình JDK phù hợp
+
+Môi trường chuẩn của dự án là **JDK 26 x64** (biên dịch `--release 21`) cùng **JavaFX 27** đi kèm sẵn tại `lib/javafx`. Bạn cần cài một **JDK** (không phải JRE) dành cho **Windows x64**. Không cần cài thêm JavaFX SDK vì thư viện đã nằm trong dự án; các script `run.bat` và `build_exe.bat` chỉ dùng JDK để tìm `javac.exe`, `java.exe` và `jpackage.exe`.
+
+#### 1. Chọn phiên bản JDK
+
+| Phiên bản | Mức độ phù hợp | Ghi chú |
+| :--- | :--- | :--- |
+| **JDK 26** | Khuyên dùng (chuẩn của dự án) | Các thông báo lỗi trong script cũng nhắc tới JDK 26 |
+| JDK 25 (LTS) hoặc JDK 27 | Có thể dùng | JavaFX 27 yêu cầu tối thiểu JDK 25; JavaFX 27 được build và kiểm thử chủ yếu trên JDK 27 và 26. Đây không phải môi trường chuẩn của dự án |
+| JDK 24 trở xuống (kể cả JDK 21) | **Không dùng được** | JavaFX 27 báo lỗi không đọc được module `javafx.base`. Tham số `--release 21` chỉ là mức bytecode đích, không có nghĩa JDK 21 chạy được game |
+
+#### 2. Link tải JDK (Windows x64)
+
+| Nguồn | Link tải | Ghi chú |
+| :--- | :--- | :--- |
+| **Eclipse Temurin 26** (khuyên dùng) | [adoptium.net — Temurin 26](https://adoptium.net/temurin/releases/?version=26&os=windows&arch=x64&package=jdk) | Miễn phí, không cần tài khoản. Chọn gói **JDK**, **Windows**, **x64**, định dạng `.msi` |
+| Oracle JDK 26 | [oracle.com — Java SE 26 Archive](https://www.oracle.com/java/technologies/javase/jdk26-archive-downloads.html) | Cần đăng nhập tài khoản oracle.com để tải. Chọn **x64 MSI Installer** hoặc **x64 Compressed Archive** |
+| JDK 25 / JDK 27 (phương án dự phòng) | [oracle.com — Java SE Downloads](https://www.oracle.com/java/technologies/downloads/) hoặc [Temurin 25](https://adoptium.net/temurin/releases/?version=25&os=windows&arch=x64&package=jdk) / [Temurin 27](https://adoptium.net/temurin/releases/?version=27&os=windows&arch=x64&package=jdk) | Chỉ dùng khi không tải được JDK 26 |
+
+> **Lưu ý:** JDK 26 không phải bản LTS và đã hết chu kỳ cập nhật miễn phí từ tháng 9/2026 (khi JDK 27 ra mắt), nên Oracle chuyển nó vào trang lưu trữ. Bản này vẫn đủ để biên dịch và chơi game.
+
+#### 3. Cài đặt JDK
+
+- **Dùng bộ cài `.msi`:** chạy file vừa tải. Với Temurin, ở bước *Custom Setup* hãy bật **Add to PATH** và **Set JAVA_HOME variable**, sau đó mở lại terminal/VS Code.
+- **Dùng bản nén (`.zip`):** giải nén vào một thư mục ngắn, nên không chứa khoảng trắng, ví dụ `C:\Java\jdk-26`, rồi đặt biến môi trường theo bước 4.
+
+#### 4. Đặt `JAVA_HOME` và `PATH` (nếu bộ cài chưa tự đặt)
+
+Mở **PowerShell** và đặt cho phiên hiện tại:
+
+```powershell
+$env:JAVA_HOME = 'C:\Java\jdk-26'
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+```
+
+Để cấu hình lâu dài cho tài khoản Windows (chỉ chạy một lần):
+
+```powershell
+$jdkPath = 'C:\Java\jdk-26'
+[Environment]::SetEnvironmentVariable('JAVA_HOME', $jdkPath, 'User')
+[Environment]::SetEnvironmentVariable(
+    'PATH',
+    [Environment]::GetEnvironmentVariable('PATH', 'User') + ";$jdkPath\bin",
+    'User'
+)
+```
+
+Mở lại VS Code hoặc terminal sau khi đặt biến môi trường theo kiểu lâu dài.
+
+#### 5. Kiểm tra cấu hình
+
+```powershell
+java -version
+javac -version
+echo $env:JAVA_HOME
+```
+
+`java -version` và `javac -version` phải báo đúng phiên bản bạn đã cài (JDK 26 nếu theo môi trường chuẩn); `echo $env:JAVA_HOME` phải trỏ tới thư mục chứa `bin\java.exe` và `bin\javac.exe`.
+
+#### Cấu hình JDK trong VS Code
+
+1. Cài phần mở rộng **Extension Pack for Java**.
+2. Nhấn `Ctrl + Shift + P`, chọn **Java: Configure Java Runtime**.
+3. Chọn JDK 26 làm **JavaSE-26** cho môi trường chạy dự án.
+4. Mở `.vscode/settings.json` và kiểm tra phần `java.project.referencedLibraries` vẫn trỏ tới `lib/javafx/lib/**/*.jar`.
+5. Chọn cấu hình **`Run JavaFX Project`** trong panel **Run and Debug** rồi nhấn `F5`.
+
+#### Xử lý lỗi thường gặp
+
+| Thông báo / hiện tượng | Nguyên nhân & cách xử lý |
+| :--- | :--- |
+| `JDK missing. Set JAVA_HOME to the JDK 26 folder and retry.` | `JAVA_HOME` chưa đặt hoặc trỏ sai. Phải trỏ tới thư mục JDK có `bin\javac.exe` (không phải JRE, không phải thư mục x86 hay thư mục chứa nhiều JDK). |
+| `This JDK cannot load the bundled JavaFX. Use JDK 26.` | JDK đang dùng quá cũ (dưới JDK 25) hoặc không phải bản x64. Cài JDK 26 x64 và trỏ lại `JAVA_HOME`. |
+| `java -version` vẫn báo bản cũ | Thư mục Java cũ đang đứng trước trong `PATH`. Chạy `where java` để xem đường dẫn đang được dùng, sửa `PATH`, rồi mở lại terminal/VS Code. `run.bat` ưu tiên `JAVA_HOME` nên cần đặt biến này đúng. |
+
+### Chạy game
+
+Sau khi cấu hình JDK xong, bạn có thể chạy game theo một trong các cách sau:
+
+#### Cách 1: Chạy nhanh bằng `run.bat` (Windows — Khuyên dùng)
 Đặt biến môi trường `JAVA_HOME` trỏ tới thư mục JDK 26 trên máy rồi chạy script:
 
 ```powershell
@@ -34,19 +114,19 @@ $env:JAVA_HOME = 'D:\Downloads\oracleJdk-26'
 
 Script sẽ tự động kiểm tra JDK, biên dịch mã nguồn vào `out/local`, đồng bộ tài nguyên trong `view/` và khởi chạy `Main`. (Nếu đã đặt sẵn `JAVA_HOME` hoặc `PATH` hệ thống là JDK 26, chỉ cần nhấp đúp `run.bat`).
 
-### Cách 2: Chạy trực tiếp trong VS Code
+#### Cách 2: Chạy trực tiếp trong VS Code
 1. Mở thư mục dự án trong VS Code (đã có sẵn cấu hình `.vscode/launch.json` và `.vscode/settings.json`).
 2. Đảm bảo Java Runtime của VS Code đang trỏ tới **JDK 26**.
 3. Mở panel **Run and Debug** (`Ctrl + Shift + D`), chọn cấu hình **`Run JavaFX Project`** rồi nhấn **`F5`** (hoặc chạy trực tiếp `Main.java`).
 
-### Cách 3: Biên dịch và chạy thủ công bằng dòng lệnh
+#### Cách 3: Biên dịch và chạy thủ công bằng dòng lệnh
 ```powershell
 javac --release 21 --module-path lib\javafx\lib --add-modules javafx.controls,javafx.fxml -encoding UTF-8 -d out\local Main.java Launcher.java (Get-ChildItem controller,model,view,utils,exception -Recurse -Filter *.java).FullName
 robocopy view out\local\view /E /XF *.java
 java --module-path lib\javafx\lib --add-modules javafx.controls,javafx.fxml --enable-native-access=javafx.graphics -cp out\local Main
 ```
 
-### Cách 4: Đóng gói và chạy file `.exe` độc lập (`build_exe.bat`)
+#### Cách 4: Đóng gói và chạy file `.exe` độc lập (`build_exe.bat`)
 ```powershell
 $env:JAVA_HOME = 'D:\Downloads\oracleJdk-26'
 .\build_exe.bat
